@@ -661,9 +661,12 @@ class PageEditor(QWidget):
     def _handle_page_text_changed(self, changed_page: PageWidget) -> None:
         if self._setting_page_text:
             return
+        full_text = "".join(page.text() for page in self._pages)
+        if full_text == self._full_text:
+            return
         self._multi_page_selection = False
         cursor_position = self._global_cursor_position(changed_page)
-        self._full_text = "".join(page.text() for page in self._pages)
+        self._full_text = full_text
         self._paginate_full_text(cursor_position)
         self.textChanged.emit()
 

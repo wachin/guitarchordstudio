@@ -899,6 +899,25 @@ class MainWindow(QMainWindow):
                     encoding = file_info.encoding
                     newline = file_info.newline
                     file_type = file_info.file_type
+                elif path is not None and path.is_file():
+                    # Older builds could flag a clean tab as modified when the
+                    # spell checker rehighlighted it. If its backup is exactly
+                    # the on-disk content, restore it as clean.
+                    try:
+                        disk_info = read_text_file(path)
+                    except OSError:
+                        pass
+                    else:
+                        disk_text = (
+                            ChordPagesDocument.from_mchord(disk_info.text).text
+                            if disk_info.file_type == "chordpages"
+                            else disk_info.text
+                        )
+                        if disk_text == text:
+                            modified = False
+                            encoding = disk_info.encoding
+                            newline = disk_info.newline
+                            file_type = disk_info.file_type
 
                 editor = self.add_document_tab(
                     text=text,

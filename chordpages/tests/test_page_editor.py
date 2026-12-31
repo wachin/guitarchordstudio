@@ -688,3 +688,20 @@ def test_ctrl_a_selects_and_copy_takes_all_pages(qtbot):
     clipboard = QApplication.clipboard()
     assert clipboard.text() == text
     assert not clipboard.mimeData().hasHtml()
+
+
+def test_format_only_spellcheck_change_does_not_emit_text_changed(qtbot):
+    page_editor = PageEditor()
+    qtbot.addWidget(page_editor)
+    emitted: list[bool] = []
+    page_editor.textChanged.connect(lambda: emitted.append(True))
+    page_editor.set_text("canción con letra")
+    editor = page_editor.pages()[0].editor
+    cursor = editor.textCursor()
+    cursor.setPosition(0)
+    cursor.setPosition(7, QTextCursor.MoveMode.KeepAnchor)
+    format = QTextCharFormat()
+    format.setFontWeight(700)
+    cursor.mergeCharFormat(format)
+
+    assert emitted == []

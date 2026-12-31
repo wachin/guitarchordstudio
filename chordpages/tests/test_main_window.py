@@ -730,8 +730,47 @@ def test_session_restores_clean_dirty_and_untitled_tabs(qtbot, tmp_path):
     assert not any(
         text == "" for text in texts
     ), "the initial empty tab should have been replaced by restored tabs"
-    paths = [restored._documents[restored.tabs.widget(i)].path for i in range(3)]
-    assert clean.resolve(strict=False) in paths
-    assert dirty.resolve(strict=False) in paths
-    assert None in paths
+    metadata_by_path = {
+        restored._documents[restored.tabs.widget(i)].path: restored._documents[
+            restored.tabs.widget(i)
+        ]
+        for i in range(3)
+    }
+    assert clean.resolve(strict=False) in metadata_by_path
+    assert dirty.resolve(strict=False) in metadata_by_path
+    assert None in metadata_by_path
+    assert metadata_by_path[clean.resolve(strict=False)].modified is False
+    assert metadata_by_path[dirty.resolve(strict=False)].modified is True
+    assert metadata_by_path[None].modified is True
     assert restored.tabs.currentWidget() is not None
+
+
+def test_restore_clears_stale_modified_flag_when_backup_matches_disk(qtbot, tmp_path):
+    from chordpages.session import SessionManager, SessionRecord
+
+    path = tmp_path / "clean.pro"
+    path.write_text("same content\n", encoding="utf-8")
+    session = SessionManager(tmp_path / "session")
+    session.save(
+        [
+            SessionRecord(
+                path,
+                "same content\n",
+                "utf-8",
+                "\n",
+                "chordpro",
+                True,
+            )
+        ]
+    )
+
+    window = MainWindow(
+        settings=temporary_settings(tmp_path),
+        session_manager=session,
+    )
+    qtbot.addWidget(window)
+
+    metadata = window.current_document()
+    assert metadata.path == path.resolve(strict=False)
+    assert metadata.modified is False
+    assert window.tabs.tabText(window.tabs.currentIndex()) == "clean.pro"
