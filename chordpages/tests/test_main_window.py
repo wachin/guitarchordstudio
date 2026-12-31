@@ -831,3 +831,15 @@ def test_pinned_tab_is_kept_when_closing_all(qtbot, tmp_path):
     assert window.tabs.count() == 1
     assert window.tabs.widget(0) is pinned_editor
     assert window.current_document() is pinned_metadata
+
+
+def test_compact_tabs_do_not_force_a_blue_active_tab(qtbot, tmp_path):
+    window = MainWindow(settings=temporary_settings(tmp_path))
+    qtbot.addWidget(window)
+
+    stylesheet = window.tabs.styleSheet()
+    assert "QTabBar::tab:selected" not in stylesheet
+    assert "#1769d1" not in stylesheet
+    assert "#3d8bfd" not in stylesheet
+    assert "padding: 0px 8px" in stylesheet
+    assert window.tabs.tabBar().maximumHeight() == 20

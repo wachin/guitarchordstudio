@@ -56,7 +56,7 @@ baseline rather than assertions that must never change.
   menu are covered. See
   `libs/pyqt6-linguistic-tools/docs/translations.md`.
 - Current toolkit fast suite: 318 passed, 12 skipped, 50 deselected; mypy clean
-  in 37 source files. ChordPages is at 227 tests and ChordFlow at 197. The main
+  in 37 source files. ChordPages is at 228 tests and ChordFlow at 197. The main
   screenshot is `libs/pyqt6-linguistic-tools/images/01-pyqt6-linguistic-tools.png`.
 - The dialog is now a normal modeless window with minimize/maximize/close,
   corner resizing, a screen-aware initial size and remembered geometry in
@@ -87,6 +87,8 @@ baseline rather than assertions that must never change.
   menu rows for Save, Save As, Save Encoding As, Reload from Disk and Save a
   Copy As. Each popup explains the action and includes examples, including the
   difference between Save As and Save a Copy As.
+- ChordPages uses the previous neutral, compact tab style again: the active
+  tab has no forced blue text or blue underline.
 - Both editors now support Notepad++-inspired automatic sessions, reload from
   disk/external-change prompts, encoding and line-ending conversion, Save
   Encoding As, Save a Copy As, pinned tabs, configurable recent-file behavior
@@ -255,7 +257,7 @@ locally are now verified on Linux:
   to `libs/pyqt6-linguistic-tools/tools/fetch-dict-list.py`; the top-level
   `dictionaries.json` and `tools/fetch-dict-list.py` were removed.
 - Validation at this checkpoint: ChordFlow suite 197 passed; ChordPages suite
-  227 passed; toolkit fast suite 318 passed, 12 skipped, 50 deselected; toolkit
+  228 passed; toolkit fast suite 318 passed, 12 skipped, 50 deselected; toolkit
   `mypy` clean in 36 source files. The ChordPages suite no longer depends on
   the host locale: `chordpages/tests/conftest.py` installs the
   source-language UI before each test, so a Spanish desktop no longer fails
