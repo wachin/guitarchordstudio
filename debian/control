@@ -17,7 +17,11 @@ Depends: ${python3:Depends}, ${misc:Depends},
          qt6-translations-l10n,
          fonts-noto-mono,
          hunspell,
-         mythes
+         hunspell-es,
+         hunspell-en-us,
+         mythes,
+         mythes-es,
+         mythes-en-us
 Description: Suite of guitar chord editing applications
  GuitarChordStudio is a suite of applications for working with
  guitar chord lyrics. It includes:
@@ -28,5 +32,6 @@ Description: Suite of guitar chord editing applications
  Both applications register as handlers for plain-text (.txt) files, so
  text files can be opened from the desktop file manager.
  .
- Language dictionaries are supplied by system hunspell-* and mythes-*
- packages; install the ones for the languages you use.
+ Spanish and English dictionaries are installed by default. Additional
+ languages can be added by installing the corresponding hunspell-* and
+ mythes-* packages.

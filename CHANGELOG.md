@@ -18,7 +18,8 @@ All notable changes to GuitarChordStudio are documented in this file.
 - Debian packaging now installs both applications, their shared linguistic
   toolkit, translations, hicolor icons, AppStream metadata and desktop entries
   that register `.txt` files for opening from the file manager. Linux packages
-  use system `hunspell` and `mythes` dictionaries instead of bundling them.
+  use system `hunspell` and `mythes` dictionaries instead of bundling them and
+  include the Spanish and English dictionary packages by default.
 
 ### Changed
 

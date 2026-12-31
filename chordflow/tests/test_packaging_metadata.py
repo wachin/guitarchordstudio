@@ -132,8 +132,15 @@ def test_python_package_installs_both_applications():
     assert "python3-pyqt6.qtsvg" in control
     assert "hunspell" in depends
     assert "mythes" in depends
-    assert "hunspell-" not in depends
-    assert "mythes-" not in depends
+    for package in (
+        "hunspell",
+        "hunspell-es",
+        "hunspell-en-us",
+        "mythes",
+        "mythes-es",
+        "mythes-en-us",
+    ):
+        assert package in depends
 
 
 @pytest.mark.skipif(
