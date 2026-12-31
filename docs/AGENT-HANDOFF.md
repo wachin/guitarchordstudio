@@ -56,7 +56,7 @@ baseline rather than assertions that must never change.
   menu are covered. See
   `libs/pyqt6-linguistic-tools/docs/translations.md`.
 - Current toolkit fast suite: 318 passed, 12 skipped, 50 deselected; mypy clean
-  in 37 source files. ChordPages is at 229 tests and ChordFlow at 184. The main
+  in 37 source files. ChordPages is at 230 tests and ChordFlow at 184. The main
   screenshot is `libs/pyqt6-linguistic-tools/images/01-pyqt6-linguistic-tools.png`.
 - The dialog is now a normal modeless window with minimize/maximize/close,
   corner resizing, a screen-aware initial size and remembered geometry in
@@ -71,6 +71,10 @@ baseline rather than assertions that must never change.
 - The thesaurus dialog now copies HTML/RTF with bold meaning headings and
   synonym bullets for LibreOffice, plus Markdown (`**bold**` groups and `-`
   bullets) for Markdown editors.
+- ChordPages Ctrl+A now selects every page of a multi-page document, and
+  Ctrl+C/Ctrl+X operate on the complete document rather than only the first
+  page. ChordFlow remains one editor per tab, so its Ctrl+A already selects the
+  complete current file.
 - Copy/Cut in both editors now publishes plain text only (including Ctrl+C and
   context-menu actions) so LibreOffice/WPS preserve chord spacing without
   Paste Special.

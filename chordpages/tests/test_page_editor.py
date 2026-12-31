@@ -658,3 +658,33 @@ def test_copy_publishes_only_plain_text_for_chord_alignment(qtbot):
     clipboard = QApplication.clipboard()
     assert clipboard.text() == "C    G"
     assert not clipboard.mimeData().hasHtml()
+
+
+def test_ctrl_a_selects_and_copy_takes_all_pages(qtbot):
+    from PyQt6.QtTest import QTest
+
+    editor = PageEditor()
+    qtbot.addWidget(editor)
+    editor.set_page_layout(
+        PageLayout(
+            page_size=CUSTOM_PAGE_SIZE,
+            custom_size_mm=(80.0, 40.0),
+            margins=PageMargins(left=5.0, top=5.0, right=5.0, bottom=5.0),
+        )
+    )
+    text = "".join(f"C    G\nletra {number}\n" for number in range(1, 20))
+    editor.set_text(text)
+    assert editor.page_count() > 1
+
+    QTest.keyClick(
+        editor.pages()[0].editor,
+        Qt.Key.Key_A,
+        Qt.KeyboardModifier.ControlModifier,
+    )
+    assert all(
+        page.editor.textCursor().hasSelection() for page in editor.pages()
+    )
+    editor.copy_selection()
+    clipboard = QApplication.clipboard()
+    assert clipboard.text() == text
+    assert not clipboard.mimeData().hasHtml()

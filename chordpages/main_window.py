@@ -669,14 +669,10 @@ class MainWindow(QMainWindow):
             editor.redo()
 
     def _cut_active_editor(self) -> None:
-        editor = self._active_editor()
-        if editor is not None:
-            editor.cut()
+        self.editor.cut_selection()
 
     def _copy_active_editor(self) -> None:
-        editor = self._active_editor()
-        if editor is not None:
-            editor.copy()
+        self.editor.copy_selection()
 
     def _paste_active_editor(self) -> None:
         editor = self._active_editor()
@@ -684,9 +680,7 @@ class MainWindow(QMainWindow):
             editor.paste()
 
     def _select_all_active_editor(self) -> None:
-        editor = self._active_editor()
-        if editor is not None:
-            editor.selectAll()
+        self.editor.select_all()
 
     def show_preferences_dialog(self) -> None:
         dialog = PreferencesDialog(

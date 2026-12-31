@@ -68,6 +68,10 @@ class PlainTextCopyEdit(QTextEdit):
         return menu
 
     def copy(self) -> None:  # noqa: ANN201 - Qt override
+        owner = getattr(self, "_page_editor", None)
+        if owner is not None and owner.has_multi_page_selection():
+            owner.copy_selection()
+            return
         cursor = self.textCursor()
         if not cursor.hasSelection():
             return
@@ -79,6 +83,10 @@ class PlainTextCopyEdit(QTextEdit):
         clipboard.setText(text)
 
     def cut(self) -> None:
+        owner = getattr(self, "_page_editor", None)
+        if owner is not None and owner.has_multi_page_selection():
+            owner.cut_selection()
+            return
         cursor = self.textCursor()
         if not cursor.hasSelection():
             return
@@ -343,6 +351,7 @@ class PageEditor(QWidget):
         self._editor_font = editor_font or default_editor_font()
         self._full_text = ""
         self._setting_page_text = False
+        self._multi_page_selection = False
 
         self._scroll_area = QScrollArea()
         self._scroll_area.setObjectName("pageScrollArea")
@@ -382,6 +391,24 @@ class PageEditor(QWidget):
                 self.zoom_wheel_requested.emit(1 if delta > 0 else -1)
             event.accept()
             return True
+        if event.type() == QEvent.Type.MouseButtonPress:
+            self._multi_page_selection = False
+        if event.type() == QEvent.Type.KeyPress:
+            control = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
+            if control and event.key() == Qt.Key.Key_A:
+                self.select_all()
+                event.accept()
+                return True
+            if control and event.key() == Qt.Key.Key_C and self._multi_page_selection:
+                self.copy_selection()
+                event.accept()
+                return True
+            if control and event.key() == Qt.Key.Key_X and self._multi_page_selection:
+                self.cut_selection()
+                event.accept()
+                return True
+            if not control:
+                self._multi_page_selection = False
         return super().eventFilter(watched, event)
 
     def center_page(self) -> None:
@@ -394,11 +421,46 @@ class PageEditor(QWidget):
         return self._full_text
 
     def set_text(self, text: str) -> None:
+        self._multi_page_selection = False
         self._full_text = text
         self._paginate_full_text()
 
     def text_document(self):
         return self.page.editor.document()
+
+    def has_multi_page_selection(self) -> bool:
+        return self._multi_page_selection
+
+    def select_all(self) -> None:
+        """Select every page of the document for a full-document selection."""
+        self._multi_page_selection = True
+        for page in self._pages:
+            page.editor.selectAll()
+        if self._pages:
+            self._pages[0].editor.setFocus()
+
+    def copy_selection(self) -> None:
+        """Copy the multi-page selection as plain text, or the active page."""
+        if self._multi_page_selection:
+            clipboard = QApplication.clipboard()
+            clipboard.clear()
+            clipboard.setText(self.text())
+            return
+        editor = self._active_page().editor
+        if editor.textCursor().hasSelection():
+            editor.copy()
+
+    def cut_selection(self) -> None:
+        """Cut the multi-page selection, or the active page selection."""
+        if not self._multi_page_selection:
+            editor = self._active_page().editor
+            if editor.textCursor().hasSelection():
+                editor.cut()
+            return
+        self.copy_selection()
+        self._multi_page_selection = False
+        self.set_text("")
+        self.textChanged.emit()
 
     def set_dark_mode(self, dark_mode: bool) -> None:
         """Apply the page theme to every current page and future pages."""
@@ -526,6 +588,7 @@ class PageEditor(QWidget):
             dark_mode=self._dark_mode,
             parent=self._content,
         )
+        page.editor._page_editor = self
         page.editor.installEventFilter(self)
         page.editor.document().contentsChanged.connect(
             lambda page=page: self._handle_page_text_changed(page)
@@ -598,6 +661,7 @@ class PageEditor(QWidget):
     def _handle_page_text_changed(self, changed_page: PageWidget) -> None:
         if self._setting_page_text:
             return
+        self._multi_page_selection = False
         cursor_position = self._global_cursor_position(changed_page)
         self._full_text = "".join(page.text() for page in self._pages)
         self._paginate_full_text(cursor_position)
