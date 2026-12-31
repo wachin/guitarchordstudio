@@ -1516,6 +1516,7 @@ Only integrate after the standalone library is functional.
 - [x] Match LibreOffice's thesaurus controls: current word, installed
   thesaurus language selector, numbered alternatives, editable replacement
   field, and Replace/Cancel actions.
+- [x] Bring the same tab context menu and icon set to ChordFlow.
 - [x] Add the Ksnip-style ChordPages tab context menu with custom tab/action
   icons, safe close/prompt behavior, save/rename/copy/delete and folder opening.
 - [x] Add `chardet`-backed legacy text detection to ChordPages and a dedicated

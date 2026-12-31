@@ -56,7 +56,7 @@ baseline rather than assertions that must never change.
   menu are covered. See
   `libs/pyqt6-linguistic-tools/docs/translations.md`.
 - Current toolkit fast suite: 318 passed, 12 skipped, 50 deselected; mypy clean
-  in 37 source files. ChordPages is at 228 tests and ChordFlow at 178. The main
+  in 37 source files. ChordPages is at 228 tests and ChordFlow at 183. The main
   screenshot is `libs/pyqt6-linguistic-tools/images/01-pyqt6-linguistic-tools.png`.
 - The dialog is now a normal modeless window with minimize/maximize/close,
   corner resizing, a screen-aware initial size and remembered geometry in
@@ -71,6 +71,9 @@ baseline rather than assertions that must never change.
 - The thesaurus dialog now copies HTML/RTF with bold meaning headings and
   synonym bullets for LibreOffice, plus Markdown (`**bold**` groups and `-`
   bullets) for Markdown editors.
+- ChordFlow now provides the same 13-action tab context menu with own
+  toolbar/context icons, safe reindexed close/save/rename/delete behavior and
+  Spanish translations.
 - ChordPages tab-bar right-click menu now provides Close/Close others/Close
   all/Close left/right, Save/Save as/Save all, Rename, Open directory, Copy,
   Copy path and Delete with dedicated toolbar-style icons and unsaved-change

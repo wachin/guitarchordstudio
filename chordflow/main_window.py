@@ -5,11 +5,13 @@ from __future__ import annotations
 import math
 import os
 import re
-from PyQt6.QtCore import QLibraryInfo, QRegularExpression, Qt, QTimer, QTranslator
+from pathlib import Path
+from PyQt6.QtCore import QLibraryInfo, QPoint, QRegularExpression, Qt, QTimer, QTranslator, QUrl
 from PyQt6.QtGui import (
     QAction,
     QActionGroup,
     QColor,
+    QDesktopServices,
     QDragEnterEvent,
     QDropEvent,
     QFont,
@@ -52,7 +54,7 @@ from .file_operations import (
     write_file,
 )
 from .linguistic_service import create_linguistic_service
-from .resources import app_icon
+from .resources import app_icon, toolbar_icon
 from .search_dialog import FindInFilesDialog, SynonymsDialog
 from .ui.about_dialog import AboutDialog
 from .ui.save_encoding_dialog import SaveEncodingDialog
@@ -189,6 +191,8 @@ class TextScrollerApp(QMainWindow):
         layout.addWidget(self.encoding_label)
 
         self.create_menu_bar()
+        self._create_tab_context_actions()
+        self._create_tab_context_menu()
 
         shortcut = QShortcut(QKeySequence("Ctrl+Space"), self)
         shortcut.activated.connect(self.toggle_scroll)
@@ -475,25 +479,51 @@ class TextScrollerApp(QMainWindow):
         modified = "*" if self.get_current_text_widget().document().isModified() else ""
         self.setWindowTitle(f"{file_name} {modified} - Lector y Editor de Letras con Acordes")
 
-    def close_tab(self, index):
+    def close_tab(self, index) -> bool:
+        if index < 0 or index >= self.tab_widget.count():
+            return False
         current_widget = self.tab_widget.widget(index)
         if isinstance(current_widget, CustomTextEdit) and current_widget.document().isModified():
             reply = QMessageBox.question(
                 self,
-                "Cerrar documento",
-                f'El documento "{self.tab_widget.tabText(index)}" ha sido modificado. '
-                "Desea guardar los cambios, o descartarlos?",
+                self.tr("Close document"),
+                self.tr(
+                    'The document "{name}" has been modified. '
+                    "Save the changes or discard them?"
+                ).format(name=self.tab_widget.tabText(index)),
                 QMessageBox.StandardButton.Save
                 | QMessageBox.StandardButton.Discard
                 | QMessageBox.StandardButton.Cancel,
             )
             if reply == QMessageBox.StandardButton.Save:
                 self.tab_widget.setCurrentIndex(index)
-                self.save_file()
+                if not self.save_file():
+                    return False
             elif reply == QMessageBox.StandardButton.Cancel:
-                return
+                return False
+        return self._close_tab_now(index)
 
+    def _close_tab_now(self, index: int) -> bool:
+        if index < 0 or index >= self.tab_widget.count():
+            return False
         self.tab_widget.removeTab(index)
+        self._reindex_tabs(index)
+        if self.tab_widget.count() == 0:
+            self.add_new_tab()
+        self.update_window_title()
+        self.update_encoding_label(self.tab_widget.currentIndex())
+        return True
+
+    def _reindex_tabs(self, removed_index: int) -> None:
+        old_opened = dict(self.opened_files)
+        old_decorators = dict(self._decorators)
+        self.opened_files = {}
+        self._decorators = {}
+        for index in range(self.tab_widget.count()):
+            old_index = index if index < removed_index else index + 1
+            self.opened_files[index] = old_opened.get(old_index)
+            if old_index in old_decorators:
+                self._decorators[index] = old_decorators[old_index]
 
     def closeEvent(self, event):
         for index in range(self.tab_widget.count()):
@@ -705,6 +735,310 @@ class TextScrollerApp(QMainWindow):
         self.about_action = QAction("Acerca de ChordFlow", self)
         self.about_action.triggered.connect(self.show_about_dialog)
         help_menu.addAction(self.about_action)
+
+    def _create_tab_context_actions(self) -> None:
+        """Create the right-click tab actions for ChordFlow."""
+        self._context_tab_index = -1
+        self._ctx_close = QAction(self.tr("Close"), self)
+        self._ctx_close.setShortcut(QKeySequence.StandardKey.Close)
+        self._ctx_close.setShortcutContext(Qt.ShortcutContext.WindowShortcut)
+        self._ctx_close.triggered.connect(self._tab_ctx_close)
+        self.addAction(self._ctx_close)
+        self._ctx_close_others = QAction(self.tr("Close others"), self)
+        self._ctx_close_others.triggered.connect(self._tab_ctx_close_others)
+        self._ctx_close_all = QAction(self.tr("Close all"), self)
+        self._ctx_close_all.triggered.connect(self._tab_ctx_close_all)
+        self._ctx_close_left = QAction(self.tr("Close all to the left"), self)
+        self._ctx_close_left.triggered.connect(self._tab_ctx_close_left)
+        self._ctx_close_right = QAction(self.tr("Close all to the right"), self)
+        self._ctx_close_right.triggered.connect(self._tab_ctx_close_right)
+        self._ctx_save = QAction(self.tr("Save"), self)
+        self._ctx_save.triggered.connect(self._tab_ctx_save)
+        self._ctx_save_as = QAction(self.tr("Save as"), self)
+        self._ctx_save_as.triggered.connect(self._tab_ctx_save_as)
+        self._ctx_save_all = QAction(self.tr("Save all"), self)
+        self._ctx_save_all.triggered.connect(self.save_all_documents)
+        self._ctx_rename = QAction(self.tr("Rename"), self)
+        self._ctx_rename.triggered.connect(self._tab_ctx_rename)
+        self._ctx_open_dir = QAction(self.tr("Open directory"), self)
+        self._ctx_open_dir.triggered.connect(self._tab_ctx_open_dir)
+        self._ctx_copy = QAction(self.tr("Copy"), self)
+        self._ctx_copy.triggered.connect(self._tab_ctx_copy)
+        self._ctx_copy_path = QAction(self.tr("Copy path"), self)
+        self._ctx_copy_path.triggered.connect(self._tab_ctx_copy_path)
+        self._ctx_delete = QAction(self.tr("Delete"), self)
+        self._ctx_delete.triggered.connect(self._tab_ctx_delete)
+        self._tab_context_icon_actions = (
+            ("_ctx_close", "close-tab"),
+            ("_ctx_close_others", "close-others"),
+            ("_ctx_close_all", "close-all"),
+            ("_ctx_close_left", "close-left"),
+            ("_ctx_close_right", "close-right"),
+            ("_ctx_save", "save"),
+            ("_ctx_save_as", "save-as"),
+            ("_ctx_save_all", "save-all"),
+            ("_ctx_rename", "rename"),
+            ("_ctx_open_dir", "open-directory"),
+            ("_ctx_copy", "copy"),
+            ("_ctx_copy_path", "copy-path"),
+            ("_ctx_delete", "delete"),
+        )
+        self._refresh_tab_context_icons()
+
+    def _create_tab_context_menu(self) -> None:
+        self.tab_context_menu = QMenu(self)
+        for action in (
+            self._ctx_close,
+            self._ctx_close_others,
+            self._ctx_close_all,
+            self._ctx_close_left,
+            self._ctx_close_right,
+        ):
+            self.tab_context_menu.addAction(action)
+        self.tab_context_menu.addSeparator()
+        for action in (self._ctx_save, self._ctx_save_as, self._ctx_save_all):
+            self.tab_context_menu.addAction(action)
+        self.tab_context_menu.addSeparator()
+        for action in (
+            self._ctx_rename,
+            self._ctx_open_dir,
+            self._ctx_copy,
+            self._ctx_copy_path,
+            self._ctx_delete,
+        ):
+            self.tab_context_menu.addAction(action)
+        tab_bar = self.tab_widget.tabBar()
+        tab_bar.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        tab_bar.customContextMenuRequested.connect(self._show_tab_context_menu)
+
+    def _refresh_tab_context_icons(self) -> None:
+        dark = effective_theme(QApplication.instance()) == THEME_DARK
+        for attribute, icon_name in getattr(self, "_tab_context_icon_actions", ()):
+            action = getattr(self, attribute, None)
+            if isinstance(action, QAction):
+                action.setIcon(toolbar_icon(icon_name, dark=dark))
+                action.setToolTip(action.text())
+
+    def _show_tab_context_menu(self, position: QPoint) -> None:  # noqa: F821
+        tab_bar = self.tab_widget.tabBar()
+        index = tab_bar.tabAt(position)
+        if index < 0:
+            return
+        self._context_tab_index = index
+        self._update_tab_context_actions(index)
+        self.tab_context_menu.popup(tab_bar.mapToGlobal(position))
+
+    def _update_tab_context_actions(self, index: int) -> None:
+        widget = self.tab_widget.widget(index)
+        has_doc = isinstance(widget, CustomTextEdit)
+        path = self.opened_files.get(index)
+        has_path = bool(path)
+        count = self.tab_widget.count()
+        self._ctx_close.setEnabled(count > 0)
+        self._ctx_close_others.setEnabled(count > 1)
+        self._ctx_close_all.setEnabled(count > 0)
+        self._ctx_close_left.setEnabled(index > 0)
+        self._ctx_close_right.setEnabled(index < count - 1)
+        self._ctx_save.setEnabled(has_doc)
+        self._ctx_save_as.setEnabled(has_doc)
+        self._ctx_save_all.setEnabled(count > 0)
+        self._ctx_rename.setEnabled(has_doc)
+        self._ctx_open_dir.setEnabled(has_path)
+        self._ctx_copy.setEnabled(has_doc)
+        self._ctx_copy_path.setEnabled(has_path)
+        self._ctx_delete.setEnabled(has_path)
+
+    def _tab_ctx_close(self) -> None:
+        if self._context_tab_index >= 0:
+            self.close_tab(self._context_tab_index)
+
+    def _tab_ctx_close_others(self) -> None:
+        index = self._context_tab_index
+        target = self.tab_widget.widget(index)
+        if target is None:
+            return
+        for candidate in range(self.tab_widget.count() - 1, -1, -1):
+            if self.tab_widget.widget(candidate) is target:
+                continue
+            if not self.close_tab(candidate):
+                break
+        if self.tab_widget.indexOf(target) >= 0:
+            self.tab_widget.setCurrentWidget(target)
+
+    def _tab_ctx_close_all(self) -> None:
+        while self.tab_widget.count() > 1:
+            if not self.close_tab(self.tab_widget.count() - 1):
+                return
+        if self.tab_widget.count():
+            self.close_tab(0)
+
+    def _tab_ctx_close_left(self) -> None:
+        index = self._context_tab_index
+        if index < 0:
+            return
+        for candidate in range(index - 1, -1, -1):
+            if not self.close_tab(candidate):
+                break
+
+    def _tab_ctx_close_right(self) -> None:
+        index = self._context_tab_index
+        if index < 0:
+            return
+        while self.tab_widget.count() > index + 1:
+            if not self.close_tab(index + 1):
+                break
+
+    def _tab_ctx_save(self) -> None:
+        if self._context_tab_index >= 0:
+            self.tab_widget.setCurrentIndex(self._context_tab_index)
+            self.save_file()
+
+    def _tab_ctx_save_as(self) -> None:
+        if self._context_tab_index >= 0:
+            self.tab_widget.setCurrentIndex(self._context_tab_index)
+            self.save_file_as_original()
+
+    def _tab_ctx_rename(self) -> None:
+        if self._context_tab_index >= 0:
+            self.tab_widget.setCurrentIndex(self._context_tab_index)
+            self.rename_current()
+
+    def _tab_ctx_open_dir(self) -> None:
+        if self._context_tab_index < 0:
+            return
+        self.tab_widget.setCurrentIndex(self._context_tab_index)
+        path = self.opened_files.get(self._context_tab_index)
+        if path:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(Path(path).parent)))
+
+    def _tab_ctx_copy(self) -> None:
+        if self._context_tab_index < 0:
+            return
+        widget = self.tab_widget.widget(self._context_tab_index)
+        if isinstance(widget, CustomTextEdit):
+            QApplication.clipboard().setText(widget.toPlainText())
+
+    def _tab_ctx_copy_path(self) -> None:
+        path = self.opened_files.get(self._context_tab_index)
+        if path:
+            QApplication.clipboard().setText(str(path))
+
+    def _tab_ctx_delete(self) -> None:
+        path = self.opened_files.get(self._context_tab_index)
+        if not path:
+            return
+        reply = QMessageBox.question(
+            self,
+            self.tr("Delete"),
+            self.tr("Delete {path}?").format(path=path),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            Path(path).unlink(missing_ok=True)
+        except OSError as error:
+            QMessageBox.critical(
+                self,
+                self.tr("Delete"),
+                self.tr("Could not delete file: {error}").format(error=error),
+            )
+            return
+        self.config["recent_files"] = [
+            entry
+            for entry in self.config.get("recent_files", [])
+            if entry.get("path") != path
+        ]
+        self.save_config()
+        self.update_recent_files_menu()
+        if self.tab_widget.indexOf(self.tab_widget.widget(self._context_tab_index)) >= 0:
+            self._close_tab_now(self._context_tab_index)
+
+    def save_all_documents(self) -> bool:
+        """Save every modified ChordFlow tab, restoring the active tab."""
+        current = self.tab_widget.currentIndex()
+        for index in range(self.tab_widget.count()):
+            widget = self.tab_widget.widget(index)
+            if not isinstance(widget, CustomTextEdit):
+                continue
+            if not widget.document().isModified():
+                continue
+            self.tab_widget.setCurrentIndex(index)
+            if not self.save_file():
+                self.tab_widget.setCurrentIndex(current)
+                return False
+        self.tab_widget.setCurrentIndex(current)
+        return True
+
+    def rename_current(self) -> None:
+        """Rename the current tab's file, or assign a future path."""
+        index = self.tab_widget.currentIndex()
+        widget = self.tab_widget.widget(index)
+        if not isinstance(widget, CustomTextEdit):
+            return
+        old_path = self.opened_files.get(index)
+        suggested = os.path.basename(old_path) if old_path else self.tr("New file.txt")
+        new_name, accepted = QInputDialog.getText(
+            self,
+            self.tr("Rename"),
+            self.tr("New name:"),
+            text=suggested,
+        )
+        if not accepted:
+            return
+        new_name = new_name.strip()
+        if not new_name:
+            return
+        if Path(new_name).name != new_name or new_name in (".", ".."):
+            QMessageBox.warning(
+                self,
+                self.tr("Rename"),
+                self.tr("Enter a file name without folders."),
+            )
+            return
+        if old_path:
+            old = Path(old_path)
+            target = old.parent / new_name
+            if target == old:
+                return
+        else:
+            last_directory = self.config.get("last_opened_path", "")
+            target = Path(last_directory) / new_name if last_directory else Path(new_name)
+
+        if target.exists():
+            QMessageBox.warning(
+                self,
+                self.tr("Rename"),
+                self.tr("A file with that name already exists."),
+            )
+            return
+        if old_path:
+            try:
+                old.rename(target)
+            except OSError as error:
+                QMessageBox.critical(
+                    self,
+                    self.tr("Rename"),
+                    self.tr("Could not rename file: {error}").format(error=error),
+                )
+                return
+            old_info = self.file_encodings.pop(old_path, None)
+            if old_info is not None:
+                self.file_encodings[str(target)] = old_info
+            self.opened_files[index] = str(target)
+            self.config["recent_files"] = [
+                entry
+                for entry in self.config.get("recent_files", [])
+                if entry.get("path") != old_path
+            ]
+        else:
+            self.opened_files[index] = str(target)
+        self.tab_widget.setTabText(index, target.name)
+        if old_path:
+            self.add_to_recent_files(str(target))
+        self.update_encoding_label(index)
+        self.update_window_title()
 
     def selected_word_for_synonyms(self):
         text_widget = self.get_current_text_widget()
@@ -980,77 +1314,105 @@ class TextScrollerApp(QMainWindow):
         except Exception as error:
             QMessageBox.critical(self, "Error", f"No se pudo abrir el archivo: {error}")
 
-    def save_file(self):
+    def save_file(self) -> bool:
         current_widget = self.get_current_text_widget()
         if not current_widget:
-            QMessageBox.warning(self, "Error", "No hay ninguna pestana activa para guardar.")
-            return
+            QMessageBox.warning(
+                self,
+                self.tr("Error"),
+                self.tr("There is no active tab to save."),
+            )
+            return False
 
         index = self.tab_widget.currentIndex()
         file_path = self.opened_files.get(index)
 
-        if file_path:
-            try:
-                encoding = self.file_encodings.get(file_path, {}).get("encoding", "utf-8")
-                line_ending = self.file_encodings.get(file_path, {}).get(
-                    "line_ending", "Unix (LF)"
-                )
-
-                content = current_widget.toPlainText()
-                write_file(file_path, content, encoding, line_ending)
-            except Exception as error:
-                QMessageBox.critical(self, "Error", f"No se pudo guardar el archivo: {error}")
-        else:
-            self.save_file_as()
+        if not file_path:
+            return self.save_file_as()
+        try:
+            encoding = self.file_encodings.get(file_path, {}).get(
+                "encoding", "utf-8"
+            )
+            line_ending = self.file_encodings.get(file_path, {}).get(
+                "line_ending", "Unix (LF)"
+            )
+            write_file(file_path, current_widget.toPlainText(), encoding, line_ending)
+        except Exception as error:
+            QMessageBox.critical(
+                self,
+                self.tr("Error"),
+                self.tr("Could not save the file: {error}").format(error=error),
+            )
+            return False
 
         current_widget.document().setModified(False)
         self.update_window_title()
+        return True
 
-    def save_file_as(self):
-        self.save_file_as_original()
+    def save_file_as(self) -> bool:
+        return self.save_file_as_original()
 
-    def save_file_as_original(self):
+    def save_file_as_original(self) -> bool:
         current_widget = self.get_current_text_widget()
         if not current_widget:
-            QMessageBox.warning(self, "Error", "No hay ninguna pestana activa para guardar.")
-            return
+            QMessageBox.warning(
+                self,
+                self.tr("Error"),
+                self.tr("There is no active tab to save."),
+            )
+            return False
 
         index = self.tab_widget.currentIndex()
         suggested_name = self.opened_files.get(index, "Nuevo archivo.txt")
         file_path, _ = QFileDialog.getSaveFileName(
             self, "Guardar archivo", suggested_name, "Archivos de texto (*.txt)"
         )
-        if file_path:
-            try:
-                encoding = self.file_encodings.get(suggested_name, {}).get("encoding", "utf-8")
-                line_ending = self.file_encodings.get(suggested_name, {}).get(
-                    "line_ending", "Unix (LF)"
-                )
+        if not file_path:
+            return False
+        try:
+            encoding = self.file_encodings.get(suggested_name, {}).get(
+                "encoding", "utf-8"
+            )
+            line_ending = self.file_encodings.get(suggested_name, {}).get(
+                "line_ending", "Unix (LF)"
+            )
+            write_file(file_path, current_widget.toPlainText(), encoding, line_ending)
+        except Exception as error:
+            QMessageBox.critical(
+                self,
+                self.tr("Error"),
+                self.tr("Could not save the file: {error}").format(error=error),
+            )
+            return False
 
-                content = current_widget.toPlainText()
-                write_file(file_path, content, encoding, line_ending)
+        self.opened_files[index] = file_path
+        self.file_encodings[file_path] = {
+            "encoding": encoding,
+            "line_ending": line_ending,
+        }
+        self.tab_widget.setTabText(index, os.path.basename(file_path))
+        current_widget.document().setModified(False)
+        self.add_to_recent_files(file_path)
+        self.update_encoding_label(index)
+        self.update_window_title()
+        return True
 
-                self.opened_files[index] = file_path
-                self.file_encodings[file_path] = {
-                    "encoding": encoding,
-                    "line_ending": line_ending,
-                }
-                self.tab_widget.setTabText(index, os.path.basename(file_path))
-            except Exception as error:
-                QMessageBox.critical(self, "Error", f"No se pudo guardar el archivo: {error}")
-
-    def save_file_with_encoding(self):
+    def save_file_with_encoding(self) -> bool:
         current_widget = self.get_current_text_widget()
         if not current_widget:
-            QMessageBox.warning(self, "Error", "No hay ninguna pestana activa para guardar.")
-            return
+            QMessageBox.warning(
+                self,
+                self.tr("Error"),
+                self.tr("There is no active tab to save."),
+            )
+            return False
 
         index = self.tab_widget.currentIndex()
         suggested_name = self.opened_files.get(index, "Nuevo archivo.txt")
 
         dialog = SaveEncodingDialog(self)
         if dialog.exec() != QDialog.DialogCode.Accepted:
-            return
+            return False
         codec = dialog.selected_codec()
         line_ending = dialog.selected_line_ending()
 
@@ -1058,21 +1420,28 @@ class TextScrollerApp(QMainWindow):
             self, "Guardar archivo", suggested_name, "Archivos de texto (*.txt)"
         )
         if not file_path:
-            return
-
+            return False
         try:
-            content = current_widget.toPlainText()
-            write_file(file_path, content, codec, line_ending)
-
-            self.opened_files[index] = file_path
-            self.file_encodings[file_path] = {
-                "encoding": codec,
-                "line_ending": line_ending,
-            }
-            self.tab_widget.setTabText(index, os.path.basename(file_path))
-            self.update_encoding_label(index)
+            write_file(file_path, current_widget.toPlainText(), codec, line_ending)
         except Exception as error:
-            QMessageBox.critical(self, "Error", f"No se pudo guardar el archivo: {error}")
+            QMessageBox.critical(
+                self,
+                self.tr("Error"),
+                self.tr("Could not save the file: {error}").format(error=error),
+            )
+            return False
+
+        self.opened_files[index] = file_path
+        self.file_encodings[file_path] = {
+            "encoding": codec,
+            "line_ending": line_ending,
+        }
+        self.tab_widget.setTabText(index, os.path.basename(file_path))
+        current_widget.document().setModified(False)
+        self.add_to_recent_files(file_path)
+        self.update_encoding_label(index)
+        self.update_window_title()
+        return True
 
     def start_scrolling(self):
         if not self.is_scrolling:
@@ -1155,6 +1524,7 @@ class TextScrollerApp(QMainWindow):
         if isinstance(app, QApplication):
             apply_theme(app, self.theme)
         self._sync_theme_actions()
+        self._refresh_tab_context_icons()
         self._apply_spellcheck_theme()
         self.save_config()
         labels = {
