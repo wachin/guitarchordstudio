@@ -633,6 +633,7 @@ def test_main_window_has_options_edit_menus_and_icon_sizes(qtbot, tmp_path):
         "Select All",
         "Find",
         "Replace",
+        "Find/Replace in Files...",
     ]
     assert "Preferences..." not in edit_labels
 

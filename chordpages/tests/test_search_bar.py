@@ -27,6 +27,13 @@ def test_edit_menu_uses_kate_shortcuts(
     assert window.replace_action.text() == "Replace"
     assert window.find_action.shortcut() == QKeySequence("Ctrl+F")
     assert window.replace_action.shortcut() == QKeySequence("Ctrl+R")
+    assert (
+        window.find_in_files_action.text()
+        == "Find/Replace in Files..."
+    )
+    assert window.find_in_files_action.shortcut() == QKeySequence(
+        "Ctrl+Shift+F"
+    )
     assert window.reload_action.shortcut() == QKeySequence("Ctrl+Shift+R")
 
 
@@ -218,6 +225,10 @@ def test_spanish_search_labels_and_live_retranslation(
         window._retranslate_ui()
         assert window.find_action.text() == "Buscar"
         assert window.replace_action.text() == "Sustituir"
+        assert (
+            window.find_in_files_action.text()
+            == "Buscar/Sustituir en archivos..."
+        )
         assert window.find_label.text() == "Buscar:"
         assert window.replace_label.text() == "Sustituir:"
         assert window.replace_btn.text() == "Sustituir"

@@ -376,6 +376,8 @@ with configurable margins and a multi-page view.
 - Periodic session backups while editing
 - Compact Kate-style Find and Replace bars (`Ctrl+F` and `Ctrl+R`) that search
   across pages, with custom icons and translated labels
+- Find/Replace in Files (`Ctrl+Shift+F`) for recursive search and replacement
+  across folders, with case, whole-word and regular-expression options
 - Reload from disk and detection of files changed by other programs
 - Save Encoding As, encoding/line-ending conversion and Save a Copy As
 - Contextual “?” buttons in the File menu, with translated examples, for Save,

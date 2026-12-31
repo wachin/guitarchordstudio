@@ -12,6 +12,9 @@ All notable changes to GuitarChordStudio are documented in this file.
   Replace All with translated labels.
 - ChordFlow tabs now show an asterisk when the document has unsaved changes,
   matching the ChordPages marker.
+- ChordPages now includes Find/Replace in Files (`Ctrl+Shift+F`) with recursive
+  search, case, whole-word and regular-expression options, replace across
+  files, and double-click navigation to each match.
 
 ### Changed
 

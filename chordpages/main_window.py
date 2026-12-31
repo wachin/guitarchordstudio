@@ -86,6 +86,7 @@ from chordpages.ui.page_editor import (
     SINGLE_PAGE_VIEW_COLUMNS,
 )
 from chordpages.ui.about_dialog import AboutDialog
+from chordpages.ui.find_in_files_dialog import FindInFilesDialog
 from chordpages.ui.menu_help import add_help_menu_action
 from chordpages.ui.preferences_dialog import PreferencesDialog
 from chordpages.ui.save_encoding_dialog import SaveEncodingDialog
@@ -737,6 +738,18 @@ class MainWindow(QMainWindow):
         for editor in self._documents:
             for page in editor.pages():
                 page.editor.setExtraSelections([])
+
+    def show_find_in_files_dialog(self) -> None:
+        try:
+            self._fif_dialog.show()
+            self._fif_dialog.raise_()
+            self._fif_dialog.activateWindow()
+            return
+        except AttributeError:
+            pass
+
+        self._fif_dialog = FindInFilesDialog(self)
+        self._fif_dialog.show()
 
     def _handle_editor_text_changed(self, editor: PageEditor) -> None:
         if self._session_suspended:
@@ -1498,6 +1511,14 @@ class MainWindow(QMainWindow):
         self.replace_action.setShortcut("Ctrl+R")
         self.replace_action.triggered.connect(self.show_replace_panel)
 
+        self.find_in_files_action = QAction(
+            self.tr("Find/Replace in Files..."), self
+        )
+        self.find_in_files_action.setShortcut("Ctrl+Shift+F")
+        self.find_in_files_action.triggered.connect(
+            self.show_find_in_files_dialog
+        )
+
         self.zoom_in_action = QAction(self.tr("Zoom In"), self)
         self.zoom_in_action.setShortcuts([QKeySequence("Ctrl++"), QKeySequence("Ctrl+=")])
         self.zoom_in_action.triggered.connect(self.zoom_in)
@@ -1965,6 +1986,7 @@ class MainWindow(QMainWindow):
         self.edit_menu.addSeparator()
         self.edit_menu.addAction(self.find_action)
         self.edit_menu.addAction(self.replace_action)
+        self.edit_menu.addAction(self.find_in_files_action)
 
         self.options_menu = self.menuBar().addMenu(self.tr("Options"))
         self.options_menu.addAction(self.preferences_action)
@@ -2782,6 +2804,9 @@ class MainWindow(QMainWindow):
         self.select_all_action.setText(self.tr("Select All"))
         self.find_action.setText(self.tr("Find"))
         self.replace_action.setText(self.tr("Replace"))
+        self.find_in_files_action.setText(
+            self.tr("Find/Replace in Files...")
+        )
         self.zoom_in_action.setText(self.tr("Zoom In"))
         self.zoom_out_action.setText(self.tr("Zoom Out"))
         self.reset_zoom_action.setText(self.tr("Actual Size"))
