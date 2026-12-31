@@ -56,7 +56,7 @@ baseline rather than assertions that must never change.
   menu are covered. See
   `libs/pyqt6-linguistic-tools/docs/translations.md`.
 - Current toolkit fast suite: 318 passed, 12 skipped, 50 deselected; mypy clean
-  in 37 source files. ChordPages is at 227 tests and ChordFlow at 198. The main
+  in 37 source files. ChordPages is at 236 tests and ChordFlow at 198. The main
   screenshot is `libs/pyqt6-linguistic-tools/images/01-pyqt6-linguistic-tools.png`.
 - The dialog is now a normal modeless window with minimize/maximize/close,
   corner resizing, a screen-aware initial size and remembered geometry in
@@ -85,6 +85,10 @@ baseline rather than assertions that must never change.
   `Ctrl+Shift+R` reloads from disk. The bar sits above the thin scroll-speed
   row, closes with its “x” button, wraps searches, highlights matches, supports
   case-sensitive and regular-expression modes, and keeps Replace All undoable.
+- ChordPages now uses the same compact find/replace bar and custom icons. Its
+  page editor exposes selection/offset helpers so search can highlight, select
+  and replace matches across pages; `Ctrl+F`, `Ctrl+R`, `Ctrl+Shift+R`,
+  live language switching and the Edit menu are wired consistently.
 - Both editors show a translated “?” help button at the right of their File
   menu rows for Save, Save As, Save Encoding As, Reload from Disk and Save a
   Copy As. Each popup explains the action and includes examples, including the
@@ -257,7 +261,7 @@ locally are now verified on Linux:
   to `libs/pyqt6-linguistic-tools/tools/fetch-dict-list.py`; the top-level
   `dictionaries.json` and `tools/fetch-dict-list.py` were removed.
 - Validation at this checkpoint: ChordFlow suite 198 passed; ChordPages suite
-  227 passed; toolkit fast suite 318 passed, 12 skipped, 50 deselected; toolkit
+  236 passed; toolkit fast suite 318 passed, 12 skipped, 50 deselected; toolkit
   `mypy` clean in 36 source files. The ChordPages suite no longer depends on
   the host locale: `chordpages/tests/conftest.py` installs the
   source-language UI before each test, so a Spanish desktop no longer fails

@@ -2,6 +2,20 @@
 
 All notable changes to GuitarChordStudio are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- ChordPages now has the same compact, custom-icon find and replace bar as
+  ChordFlow. It searches across pages, supports match case and regular
+  expressions, wraps navigation, highlights matches, and includes Replace and
+  Replace All with translated labels.
+
+### Changed
+
+- ChordPages now opens Find with `Ctrl+F` and Find and Replace with `Ctrl+R`;
+  Reload from Disk moved to `Ctrl+Shift+R`.
+
 ## [0.2.0] - 2026-12-31
 
 ### Added
@@ -55,5 +69,6 @@ All notable changes to GuitarChordStudio are documented in this file.
   Spanish Qt Linguist catalogs, native tab context menus, plain-text clipboard
   support for chord alignment, and cross-platform user-data locations.
 
+[Unreleased]: https://github.com/wachin/guitarchordstudio/compare/v0.2.0...HEAD
 [0.2.0]: https://github.com/wachin/guitarchordstudio/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/wachin/guitarchordstudio/releases/tag/v0.1.0

@@ -18,7 +18,7 @@ LABELS = [
     "Reload from Disk",
     "Save a Copy As...",
 ]
-SHORTCUTS = ["Ctrl+S", "Ctrl+Shift+S", "", "Ctrl+R", ""]
+SHORTCUTS = ["Ctrl+S", "Ctrl+Shift+S", "", "Ctrl+Shift+R", ""]
 
 
 def _window(qtbot, tmp_path, monkeypatch):
@@ -85,6 +85,7 @@ def test_help_buttons_explain_actions_with_examples(
     assert "Save As" in messages[4][1]
     assert "Unlike" in messages[4][1]
     assert "encoding" in messages[2][1]
+    assert "Ctrl+Shift+R" in messages[3][1]
 
 
 def test_action_button_triggers_original_action(

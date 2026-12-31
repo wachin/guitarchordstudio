@@ -624,7 +624,16 @@ def test_main_window_has_options_edit_menus_and_icon_sizes(qtbot, tmp_path):
     assert "Edit" in menu_titles
 
     edit_labels = [action.text() for action in window.edit_menu.actions() if action.text()]
-    assert edit_labels == ["Undo", "Redo", "Cut", "Copy", "Paste", "Select All"]
+    assert edit_labels == [
+        "Undo",
+        "Redo",
+        "Cut",
+        "Copy",
+        "Paste",
+        "Select All",
+        "Find",
+        "Replace",
+    ]
     assert "Preferences..." not in edit_labels
 
     options_labels = [

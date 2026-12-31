@@ -705,3 +705,31 @@ def test_format_only_spellcheck_change_does_not_emit_text_changed(qtbot):
     cursor.mergeCharFormat(format)
 
     assert emitted == []
+
+
+def test_search_offsets_select_across_logical_pages(qtbot):
+    page_editor = PageEditor()
+    qtbot.addWidget(page_editor)
+    page_editor.set_page_layout(
+        PageLayout(
+            page_size=CUSTOM_PAGE_SIZE,
+            custom_size_mm=(80.0, 40.0),
+            margins=PageMargins(left=5.0, top=5.0, right=5.0, bottom=5.0),
+        )
+    )
+    text = "".join(f"C    G\nletra {number}\n" for number in range(1, 20))
+    page_editor.set_text(text)
+    assert page_editor.page_count() > 1
+
+    page_editor.select_offsets(0, 3)
+    assert page_editor.selection_offsets() == (0, 3)
+    assert page_editor.active_page() is page_editor.pages()[0]
+
+    target = text.index("letra 19")
+    page_editor.select_offsets(target, target + 8)
+    assert page_editor.selection_offsets() == (target, target + 8)
+    assert page_editor.active_page() is page_editor.pages()[-1]
+    assert page_editor.cursor_offset() == target + 8
+
+    page_editor.clear_selection()
+    assert page_editor.selection_offsets() is None

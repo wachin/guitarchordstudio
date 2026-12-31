@@ -374,6 +374,8 @@ with configurable margins and a multi-page view.
 - Preferences dialog with live language selection
 - Automatic session restore for open saved, modified, and untitled tabs
 - Periodic session backups while editing
+- Compact Kate-style Find and Replace bars (`Ctrl+F` and `Ctrl+R`) that search
+  across pages, with custom icons and translated labels
 - Reload from disk and detection of files changed by other programs
 - Save Encoding As, encoding/line-ending conversion and Save a Copy As
 - Contextual “?” buttons in the File menu, with translated examples, for Save,

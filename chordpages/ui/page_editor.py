@@ -378,11 +378,17 @@ class PageEditor(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._scroll_area)
         self.page.reset_spellcheck_document()
+        self._last_active_page = self.page
         self.page.editor.document().contentsChanged.connect(
             lambda page=self.page: self._handle_page_text_changed(page)
         )
 
     def eventFilter(self, watched, event):  # noqa: ANN001 - Qt override
+        if event.type() == QEvent.Type.FocusIn:
+            for page in self._pages:
+                if watched is page.editor:
+                    self._last_active_page = page
+                    break
         if event.type() == QEvent.Type.Wheel and (
             event.modifiers() & Qt.KeyboardModifier.ControlModifier
         ):
@@ -420,6 +426,73 @@ class PageEditor(QWidget):
     def set_cursor_position(self, position: int) -> None:
         """Place the cursor at a global document offset."""
         self._restore_cursor(max(0, int(position)))
+
+    def active_page(self) -> PageWidget:
+        """Return the page whose editor was most recently active."""
+        return self._active_page()
+
+    def cursor_offset(self) -> int:
+        """Return the global cursor offset in the active page."""
+        return self._global_cursor_position(self._active_page())
+
+    def selection_offsets(self) -> tuple[int, int] | None:
+        """Return the global selection range of the active page."""
+        if self._multi_page_selection:
+            return None
+        page = self._active_page()
+        cursor = page.editor.textCursor()
+        if not cursor.hasSelection():
+            return None
+        page_start = 0
+        for candidate in self._pages:
+            if candidate is page:
+                return (
+                    page_start + cursor.selectionStart(),
+                    page_start + cursor.selectionEnd(),
+                )
+            page_start += len(candidate.text())
+        return None
+
+    def select_offsets(self, start: int, end: int) -> None:
+        """Select a global range and scroll to its page without changing focus."""
+        text_length = len(self._full_text)
+        start = max(0, min(int(start), text_length))
+        end = max(start, min(int(end), text_length))
+        self.clear_selection()
+        page_start = 0
+        for page in self._pages:
+            page_length = len(page.text())
+            page_end = page_start + page_length
+            if start < page_end or (page_length == 0 and start == page_start):
+                local_start = max(0, start - page_start)
+                local_end = min(end, page_end) - page_start
+                cursor = QTextCursor(page.editor.document())
+                cursor.setPosition(local_start)
+                cursor.setPosition(
+                    max(local_start, local_end),
+                    QTextCursor.MoveMode.KeepAnchor,
+                )
+                page.editor.setTextCursor(cursor)
+                self._last_active_page = page
+                self._scroll_area.ensureWidgetVisible(page, 0, 0)
+                return
+            page_start = page_end
+        if self._pages:
+            last_page = self._pages[-1]
+            cursor = QTextCursor(last_page.editor.document())
+            cursor.setPosition(len(last_page.text()))
+            last_page.editor.setTextCursor(cursor)
+            self._last_active_page = last_page
+            self._scroll_area.ensureWidgetVisible(last_page, 0, 0)
+
+    def clear_selection(self) -> None:
+        """Clear single-page and multi-page selections."""
+        self._multi_page_selection = False
+        for page in self._pages:
+            cursor = page.editor.textCursor()
+            if cursor.hasSelection():
+                cursor.clearSelection()
+                page.editor.setTextCursor(cursor)
 
     def text(self) -> str:
         return self._full_text
@@ -685,7 +758,11 @@ class PageEditor(QWidget):
     def _active_page(self) -> PageWidget:
         for page in self._pages:
             if page.editor.hasFocus():
+                self._last_active_page = page
                 return page
+        last_active = getattr(self, "_last_active_page", None)
+        if last_active in self._pages:
+            return last_active
         return self.page
 
     def _restore_cursor(self, cursor_position: int) -> None:
