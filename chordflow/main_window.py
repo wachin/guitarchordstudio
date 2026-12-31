@@ -6,7 +6,7 @@ import math
 import os
 import re
 from pathlib import Path
-from PyQt6.QtCore import QByteArray, QLibraryInfo, QPoint, QRegularExpression, Qt, QTimer, QTranslator, QUrl
+from PyQt6.QtCore import QByteArray, QLibraryInfo, QPoint, QRegularExpression, QSize, Qt, QTimer, QTranslator, QUrl
 from PyQt6.QtGui import (
     QAction,
     QActionGroup,
@@ -39,6 +39,7 @@ from PyQt6.QtWidgets import (
     QSlider,
     QTabWidget,
     QTextEdit,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -210,8 +211,6 @@ class TextScrollerApp(QMainWindow):
 
         self.init_ui()
 
-        self.replace_btn.clicked.connect(self.replace_one)
-        self.replace_all_btn.clicked.connect(self.replace_all)
         self._restore_window_geometry()
         if restore_session:
             self._restore_session()
@@ -250,6 +249,8 @@ class TextScrollerApp(QMainWindow):
         central_widget = QWidget()
         self.setCentralWidget(central_widget)
         layout = QVBoxLayout(central_widget)
+        layout.setContentsMargins(6, 6, 6, 4)
+        layout.setSpacing(4)
 
         self.tab_widget = QTabWidget()
         self.tab_widget.setTabsClosable(True)
@@ -258,6 +259,8 @@ class TextScrollerApp(QMainWindow):
         self.add_new_tab()
 
         control_layout = QHBoxLayout()
+        control_layout.setContentsMargins(0, 0, 0, 0)
+        control_layout.setSpacing(3)
         layout.addLayout(control_layout)
 
         self.start_button = QPushButton("Iniciar")
@@ -271,6 +274,7 @@ class TextScrollerApp(QMainWindow):
         control_layout.addWidget(QLabel("Velocidad:"))
 
         self.speed_slider = QSlider(Qt.Orientation.Horizontal)
+        self.speed_slider.setFixedHeight(16)
         self.speed_slider.setRange(1, 30)
         last_position = self.config.get("last_slider_position", 15)
         self.speed_slider.setValue(last_position)
@@ -282,9 +286,22 @@ class TextScrollerApp(QMainWindow):
         self.transpose_button.clicked.connect(self.show_transpose_menu)
         control_layout.addWidget(self.transpose_button)
 
+        for button in (
+            self.start_button,
+            self.pause_button,
+            self.transpose_button,
+        ):
+            button.setFixedHeight(22)
+            button.setStyleSheet("QPushButton { padding: 1px 6px; }")
+
         self.encoding_label = QLabel("Codificacion: UTF-8")
         self.encoding_label.setAlignment(Qt.AlignmentFlag.AlignLeft)
+        self.encoding_label.setFixedHeight(16)
+        self.encoding_label.setStyleSheet("font-size: 11px;")
         layout.addWidget(self.encoding_label)
+
+        self._create_search_panel()
+        layout.insertWidget(1, self.search_panel)
 
         self.create_menu_bar()
         self._create_tab_context_actions()
@@ -294,114 +311,313 @@ class TextScrollerApp(QMainWindow):
         shortcut.activated.connect(self.toggle_scroll)
 
         self.tab_widget.currentChanged.connect(self.update_encoding_label)
+        self.tab_widget.currentChanged.connect(self._refresh_search_highlights)
         self.setAcceptDrops(True)
 
-        self.search_panel = QWidget()
+    def _search_is_dark(self) -> bool:
+        return effective_theme(QApplication.instance()) == THEME_DARK
+
+    def _search_icon_button(
+        self,
+        parent,
+        icon_name: str,
+        tooltip: str,
+        callback=None,
+        *,
+        checkable: bool = False,
+    ):
+        button = QToolButton(parent)
+        button.setAutoRaise(True)
+        button.setFixedSize(22, 22)
+        button.setIconSize(QSize(16, 16))
+        button.setCheckable(checkable)
+        button.setIcon(toolbar_icon(icon_name, dark=self._search_is_dark()))
+        button.setToolTip(tooltip)
+        button.setAccessibleName(tooltip)
+        if callback is not None:
+            button.clicked.connect(callback)
+        return button
+
+    def _refresh_search_icons(self) -> None:
+        dark = self._search_is_dark()
+        for button, icon_name in (
+            (getattr(self, "find_next_btn", None), "search-next"),
+            (getattr(self, "find_prev_btn", None), "search-previous"),
+            (getattr(self, "match_case_cb", None), "search-case"),
+            (getattr(self, "regex_cb", None), "search-regex"),
+            (getattr(self, "close_search_btn", None), "search-close"),
+        ):
+            if isinstance(button, QToolButton):
+                button.setIcon(toolbar_icon(icon_name, dark=dark))
+
+    def _create_search_panel(self) -> None:
+        self.search_panel = QWidget(self)
         self.search_panel.setVisible(False)
-
         search_layout = QVBoxLayout(self.search_panel)
+        search_layout.setContentsMargins(0, 0, 0, 0)
+        search_layout.setSpacing(1)
 
-        find_layout = QHBoxLayout()
+        self.find_row = QWidget(self.search_panel)
+        find_layout = QHBoxLayout(self.find_row)
+        find_layout.setContentsMargins(0, 0, 0, 0)
+        find_layout.setSpacing(2)
 
-        self.find_input = QLineEdit()
-        self.find_input.setPlaceholderText("Buscar")
+        self.find_label = QLabel(self.tr("Find:"), self.find_row)
+        self.find_label.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
+        self.find_label.setFixedWidth(58)
+        self.find_input = QLineEdit(self.find_row)
+        self.find_input.setFixedHeight(22)
+        self.find_label.setBuddy(self.find_input)
 
-        self.find_prev_btn = QPushButton("Anterior")
-        self.find_next_btn = QPushButton("Siguiente")
+        self.find_next_btn = self._search_icon_button(
+            self.find_row,
+            "search-next",
+            self.tr("Next match"),
+            self.find_next,
+        )
+        self.find_prev_btn = self._search_icon_button(
+            self.find_row,
+            "search-previous",
+            self.tr("Previous match"),
+            self.find_previous,
+        )
+        self.match_case_cb = self._search_icon_button(
+            self.find_row,
+            "search-case",
+            self.tr("Match case"),
+            checkable=True,
+        )
+        self.regex_cb = self._search_icon_button(
+            self.find_row,
+            "search-regex",
+            self.tr("Regular expressions"),
+            checkable=True,
+        )
+        self.close_search_btn = self._search_icon_button(
+            self.find_row,
+            "search-close",
+            self.tr("Close search"),
+            self.hide_search_panel,
+        )
 
-        self.find_next_btn.clicked.connect(self.find_next)
-        self.find_prev_btn.clicked.connect(self.find_previous)
-        self.find_input.returnPressed.connect(self.find_next)
-
-        find_layout.addWidget(QLabel("Buscar:"))
-        find_layout.addWidget(self.find_input)
-        find_layout.addWidget(self.find_prev_btn)
+        find_layout.addWidget(self.find_label)
+        find_layout.addWidget(self.find_input, 1)
         find_layout.addWidget(self.find_next_btn)
+        find_layout.addWidget(self.find_prev_btn)
+        find_layout.addWidget(self.match_case_cb)
+        find_layout.addWidget(self.regex_cb)
+        find_layout.addWidget(self.close_search_btn)
 
-        search_layout.addLayout(find_layout)
+        self.replace_row = QWidget(self.search_panel)
+        self.replace_row.setVisible(False)
+        replace_layout = QHBoxLayout(self.replace_row)
+        replace_layout.setContentsMargins(0, 0, 0, 0)
+        replace_layout.setSpacing(2)
 
-        options_layout = QHBoxLayout()
+        self.replace_label = QLabel(self.tr("Replace:"), self.replace_row)
+        self.replace_label.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
+        self.replace_label.setFixedWidth(58)
+        self.replace_input = QLineEdit(self.replace_row)
+        self.replace_input.setFixedHeight(22)
+        self.replace_label.setBuddy(self.replace_input)
+        self.replace_btn = QPushButton(self.tr("Replace"), self.replace_row)
+        self.replace_all_btn = QPushButton(
+            self.tr("Replace All"), self.replace_row
+        )
+        for button in (self.replace_btn, self.replace_all_btn):
+            button.setFixedHeight(22)
+            button.setStyleSheet("QPushButton { padding: 1px 6px; }")
 
-        self.match_case_cb = QCheckBox("Coincidir mayusculas")
-        self.regex_cb = QCheckBox("Expresiones regulares")
-
-        options_layout.addWidget(self.match_case_cb)
-        options_layout.addWidget(self.regex_cb)
-
-        search_layout.addLayout(options_layout)
-
-        replace_layout = QHBoxLayout()
-
-        self.replace_input = QLineEdit()
-        self.replace_input.setPlaceholderText("Reemplazar")
-
-        self.replace_btn = QPushButton("Reemplazar")
-        self.replace_all_btn = QPushButton("Reemplazar todo")
-
-        self.replace_label = QLabel("Reemplazar:")
         replace_layout.addWidget(self.replace_label)
-        replace_layout.addWidget(self.replace_input)
+        replace_layout.addWidget(self.replace_input, 1)
         replace_layout.addWidget(self.replace_btn)
         replace_layout.addWidget(self.replace_all_btn)
 
-        search_layout.addLayout(replace_layout)
+        search_layout.addWidget(self.find_row)
+        search_layout.addWidget(self.replace_row)
 
-        self.replace_label.setVisible(False)
-        self.replace_input.setVisible(False)
-        self.replace_btn.setVisible(False)
-        self.replace_all_btn.setVisible(False)
+        self.find_input.returnPressed.connect(self.find_next)
+        self.replace_input.returnPressed.connect(self.replace_one)
+        self.replace_btn.clicked.connect(self.replace_one)
+        self.replace_all_btn.clicked.connect(self.replace_all)
+        self.find_input.textChanged.connect(self._on_search_criteria_changed)
+        self.match_case_cb.toggled.connect(self._on_search_criteria_changed)
+        self.regex_cb.toggled.connect(self._on_search_criteria_changed)
+        self._update_search_controls()
 
-        layout.addWidget(self.search_panel)
+    def _on_search_criteria_changed(self, *_args) -> None:
+        self._update_search_controls()
+        self.highlight_all_matches()
+
+    def _pattern_is_valid(self) -> bool:
+        text = self.find_input.text()
+        if not text:
+            return False
+        if self.regex_cb.isChecked():
+            return QRegularExpression(text).isValid()
+        return True
+
+    def _update_search_controls(self) -> None:
+        valid = self._pattern_is_valid()
+        self.find_next_btn.setEnabled(valid)
+        self.find_prev_btn.setEnabled(valid)
+        editor = self.get_current_text_widget()
+        editable = editor is not None and not editor.isReadOnly()
+        self.replace_btn.setEnabled(valid and editable)
+        self.replace_all_btn.setEnabled(valid and editable)
+
+    def _refresh_search_highlights(self, _index: int | None = None) -> None:
+        if self.search_panel.isVisible():
+            self.highlight_all_matches()
+            self._update_search_controls()
 
     def find_previous(self):
         editor = self.get_current_text_widget()
-        if not editor:
+        if not editor or not self._pattern_is_valid():
             return
 
-        text = self.find_input.text()
-        if not text:
-            return
-
-        flags = QTextDocument.FindFlag.FindBackward
-        if self.match_case_cb.isChecked():
-            flags |= QTextDocument.FindFlag.FindCaseSensitively
-
-        found = editor.find(text, flags)
-        if not found:
+        self.highlight_all_matches()
+        if not self._find_in_editor(editor, backward=True):
             cursor = editor.textCursor()
             cursor.movePosition(QTextCursor.MoveOperation.End)
             editor.setTextCursor(cursor)
-            editor.find(text, flags)
+            self._find_in_editor(editor, backward=True)
+
+    def _search_regex(self) -> QRegularExpression | None:
+        text = self.find_input.text()
+        if not text or not self.regex_cb.isChecked():
+            return None
+        pattern = QRegularExpression(text)
+        if not pattern.isValid():
+            return None
+        if not self.match_case_cb.isChecked():
+            pattern.setPatternOptions(
+                QRegularExpression.PatternOption.CaseInsensitiveOption
+            )
+        return pattern
+
+    def _find_in_editor(self, editor, *, backward: bool = False) -> bool:
+        text = self.find_input.text()
+        if not text:
+            return False
+        flags = (
+            QTextDocument.FindFlag.FindBackward
+            if backward
+            else QTextDocument.FindFlag(0)
+        )
+        if self.regex_cb.isChecked():
+            pattern = self._search_regex()
+            if pattern is None:
+                return False
+            return editor.find(pattern, flags)
+        if self.match_case_cb.isChecked():
+            flags |= QTextDocument.FindFlag.FindCaseSensitively
+        return editor.find(text, flags)
+
+    def _selection_matches_search(self, selected: str) -> bool:
+        selected = selected.replace("\u2029", "\n").replace("\u2028", "\n")
+        text = self.find_input.text()
+        if not text:
+            return False
+        if self.regex_cb.isChecked():
+            pattern = self._search_regex()
+            if pattern is None:
+                return False
+            match = pattern.match(selected)
+            selected_length = len(selected.encode("utf-16-le")) // 2
+            return (
+                match.hasMatch()
+                and match.capturedStart() == 0
+                and match.capturedEnd() == selected_length
+            )
+        if self.match_case_cb.isChecked():
+            return selected == text
+        return selected.casefold() == text.casefold()
+
+    def _replacement_for_selection(self, selected: str) -> str | None:
+        replacement = self.replace_input.text()
+        if not self.regex_cb.isChecked():
+            return replacement
+        flags = 0 if self.match_case_cb.isChecked() else re.IGNORECASE
+        try:
+            return re.sub(
+                self.find_input.text(),
+                replacement,
+                selected,
+                count=1,
+                flags=flags,
+            )
+        except re.error:
+            return None
 
     def replace_one(self):
         editor = self.get_current_text_widget()
-        if not editor:
+        if not editor or not self._pattern_is_valid():
             return
 
         cursor = editor.textCursor()
-        if cursor.hasSelection():
-            cursor.insertText(self.replace_input.text())
+        selected = cursor.selectedText()
+        if cursor.hasSelection() and self._selection_matches_search(selected):
+            replacement = self._replacement_for_selection(selected)
+            if replacement is None:
+                return
+            cursor.beginEditBlock()
+            cursor.insertText(replacement)
+            cursor.endEditBlock()
             self.find_next()
+            return
+        self.find_next()
 
     def replace_all(self):
         editor = self.get_current_text_widget()
-        if not editor:
+        if not editor or not self._pattern_is_valid():
             return
 
-        text = editor.toPlainText()
-        find = self.find_input.text()
-        replace = self.replace_input.text()
-
+        content = editor.toPlainText()
+        pattern = self.find_input.text()
+        replacement = self.replace_input.text()
         if self.regex_cb.isChecked():
             flags = 0 if self.match_case_cb.isChecked() else re.IGNORECASE
-            text = re.sub(find, replace, text, flags=flags)
+            try:
+                new_content, count = re.subn(
+                    pattern,
+                    replacement,
+                    content,
+                    flags=flags,
+                )
+            except re.error:
+                return
         else:
             if self.match_case_cb.isChecked():
-                text = text.replace(find, replace)
+                count = content.count(pattern)
+                new_content = content.replace(pattern, replacement)
             else:
-                text = re.sub(re.escape(find), replace, text, flags=re.IGNORECASE)
+                new_content, count = re.subn(
+                    re.escape(pattern),
+                    lambda _match: replacement,
+                    content,
+                    flags=re.IGNORECASE,
+                )
 
-        editor.setPlainText(text)
+        if count == 0:
+            return
+
+        scroll_position = editor.verticalScrollBar().value()
+        old_position = editor.textCursor().position()
+        cursor = editor.textCursor()
+        cursor.beginEditBlock()
+        cursor.select(QTextCursor.SelectionType.Document)
+        cursor.insertText(new_content)
+        cursor.endEditBlock()
+        new_cursor = QTextCursor(editor.document())
+        new_cursor.setPosition(min(old_position, len(new_content)))
+        editor.setTextCursor(new_cursor)
+        editor.verticalScrollBar().setValue(scroll_position)
+        self.highlight_all_matches()
 
     def highlight_all_matches(self):
         editor = self.get_current_text_widget()
@@ -409,44 +625,52 @@ class TextScrollerApp(QMainWindow):
             return
 
         text = self.find_input.text()
-        if not text:
+        if not text or not self._pattern_is_valid():
             editor.setExtraSelections([])
             return
 
-        cursor = editor.textCursor()
-        cursor.beginEditBlock()
-
         selections = []
         doc = editor.document()
+        pattern = self._search_regex()
+        if self.regex_cb.isChecked() and pattern is None:
+            editor.setExtraSelections([])
+            return
         flags = QTextDocument.FindFlag(0)
-
         if self.match_case_cb.isChecked():
             flags |= QTextDocument.FindFlag.FindCaseSensitively
 
-        cursor = QTextCursor(doc)
+        search_cursor = QTextCursor(doc)
+        end_position = max(0, doc.characterCount() - 1)
         while True:
-            if self.regex_cb.isChecked():
-                pattern = QRegularExpression(text)
-                cursor = doc.find(pattern, cursor)
+            if pattern is not None:
+                match_cursor = doc.find(pattern, search_cursor)
             else:
-                cursor = doc.find(text, cursor, flags)
+                match_cursor = doc.find(text, search_cursor, flags)
 
-            if cursor.isNull():
+            if match_cursor.isNull():
                 break
 
-            selection = QTextEdit.ExtraSelection()
-            selection.cursor = cursor
-            dark = effective_theme(QApplication.instance()) == THEME_DARK
-            selection.format.setBackground(
-                QColor("#665c00" if dark else "#fff59d")
-            )
-            selection.format.setForeground(
-                QColor("#ffffff" if dark else "#202124")
-            )
-            selections.append(selection)
+            if match_cursor.hasSelection():
+                selection = QTextEdit.ExtraSelection()
+                selection.cursor = match_cursor
+                dark = self._search_is_dark()
+                selection.format.setBackground(
+                    QColor("#665c00" if dark else "#fff59d")
+                )
+                selection.format.setForeground(
+                    QColor("#ffffff" if dark else "#202124")
+                )
+                selections.append(selection)
+                next_position = match_cursor.selectionEnd()
+            else:
+                next_position = match_cursor.position() + 1
+
+            if next_position > end_position:
+                break
+            search_cursor = QTextCursor(doc)
+            search_cursor.setPosition(next_position)
 
         editor.setExtraSelections(selections)
-        cursor.endEditBlock()
 
     def update_encoding_label(self, index):
         file_path = self.opened_files.get(index, None)
@@ -462,20 +686,32 @@ class TextScrollerApp(QMainWindow):
             self.setWindowTitle("Lector y Editor de Texto con acordes")
 
     def show_find_panel(self):
+        self.replace_row.setVisible(False)
         self.search_panel.setVisible(True)
-        self.replace_label.setVisible(False)
-        self.replace_input.setVisible(False)
-        self.replace_btn.setVisible(False)
-        self.replace_all_btn.setVisible(False)
+        self._update_search_controls()
+        self.highlight_all_matches()
         self.find_input.setFocus()
+        self.find_input.selectAll()
 
     def show_replace_panel(self):
+        was_open = self.search_panel.isVisible()
+        self.replace_row.setVisible(True)
         self.search_panel.setVisible(True)
-        self.replace_label.setVisible(True)
-        self.replace_input.setVisible(True)
-        self.replace_btn.setVisible(True)
-        self.replace_all_btn.setVisible(True)
-        self.find_input.setFocus()
+        self._update_search_controls()
+        self.highlight_all_matches()
+        if was_open and self.find_input.text():
+            self.replace_input.setFocus()
+            self.replace_input.selectAll()
+        else:
+            self.find_input.setFocus()
+            self.find_input.selectAll()
+
+    def hide_search_panel(self):
+        self.search_panel.setVisible(False)
+        for index in range(self.tab_widget.count()):
+            editor = self.tab_widget.widget(index)
+            if isinstance(editor, CustomTextEdit):
+                editor.setExtraSelections([])
 
     def toggle_scroll(self):
         if self.is_scrolling:
@@ -484,25 +720,16 @@ class TextScrollerApp(QMainWindow):
             self.start_scrolling()
 
     def find_next(self):
-        self.highlight_all_matches()
-
         editor = self.get_current_text_widget()
-        if not editor:
+        if not editor or not self._pattern_is_valid():
             return
 
-        flags = QTextDocument.FindFlag(0)
-        if self.match_case_cb.isChecked():
-            flags |= QTextDocument.FindFlag.FindCaseSensitively
-
-        text = self.find_input.text()
-        if not text:
-            return
-
-        if self.regex_cb.isChecked():
-            pattern = QRegularExpression(text)
-            editor.find(pattern)
-        else:
-            editor.find(text, flags)
+        self.highlight_all_matches()
+        if not self._find_in_editor(editor, backward=False):
+            cursor = editor.textCursor()
+            cursor.movePosition(QTextCursor.MoveOperation.Start)
+            editor.setTextCursor(cursor)
+            self._find_in_editor(editor, backward=False)
 
     def add_new_tab(self, file_name=None, content="", file_path=None):
         text_widget = CustomTextEdit()
@@ -726,14 +953,14 @@ class TextScrollerApp(QMainWindow):
         )
 
         reload_action = QAction("Recargar desde disco", self)
-        reload_action.setShortcut("Ctrl+R")
+        reload_action.setShortcut("Ctrl+Shift+R")
         reload_action.triggered.connect(self.reload_current_from_disk)
         self._add_file_help_action(
             file_menu,
             reload_action,
             lambda: self.tr(
                 "Reload the current file from disk. If you have local changes, ChordFlow "
-                "asks before discarding them. Shortcut: Ctrl+R.\n\n"
+                "asks before discarding them. Shortcut: Ctrl+Shift+R.\n\n"
                 "Example: after editing the same song in another program, reload it here."
             ),
         )
@@ -759,6 +986,7 @@ class TextScrollerApp(QMainWindow):
         file_menu.addAction(exit_action)
 
         edit_menu = menu_bar.addMenu("Editar")
+        self.edit_menu = edit_menu
 
         undo_action = QAction("Deshacer", self)
         undo_action.triggered.connect(lambda: self.get_current_text_widget().undo())
@@ -772,17 +1000,22 @@ class TextScrollerApp(QMainWindow):
 
         edit_menu.addSeparator()
 
-        find_action = QAction("Buscar", self)
+        self.find_action = QAction(self.tr("Find"), self)
+        find_action = self.find_action
         find_action.setShortcut("Ctrl+F")
         find_action.triggered.connect(self.show_find_panel)
         edit_menu.addAction(find_action)
 
-        replace_action = QAction("Reemplazar", self)
-        replace_action.setShortcut("Ctrl+H")
+        self.replace_action = QAction(self.tr("Replace"), self)
+        replace_action = self.replace_action
+        replace_action.setShortcut("Ctrl+R")
         replace_action.triggered.connect(self.show_replace_panel)
         edit_menu.addAction(replace_action)
 
-        find_in_files_action = QAction("Buscar/Reemplazar en archivos...", self)
+        self.find_in_files_action = QAction(
+            self.tr("Find/Replace in Files..."), self
+        )
+        find_in_files_action = self.find_in_files_action
         find_in_files_action.setShortcut("Ctrl+Shift+F")
         find_in_files_action.triggered.connect(self.show_find_in_files_dialog)
         edit_menu.addAction(find_in_files_action)
@@ -2164,6 +2397,7 @@ class TextScrollerApp(QMainWindow):
             apply_theme(app, self.theme)
         self._sync_theme_actions()
         self._refresh_tab_context_icons()
+        self._refresh_search_icons()
         self._apply_spellcheck_theme()
         self.save_config()
         labels = {

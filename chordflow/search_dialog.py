@@ -55,7 +55,7 @@ class FindInFilesDialog(QDialog):
         self.find_edit = QLineEdit()
         form.addWidget(self.find_edit, 2, 1, 1, 2)
 
-        form.addWidget(QLabel("Reemplazar con:"), 3, 0)
+        form.addWidget(QLabel("Sustituir con:"), 3, 0)
         self.replace_edit = QLineEdit()
         form.addWidget(self.replace_edit, 3, 1, 1, 2)
 
@@ -81,7 +81,7 @@ class FindInFilesDialog(QDialog):
         btns = QHBoxLayout()
         layout.addLayout(btns)
         self.btn_search = QPushButton("Buscar")
-        self.btn_replace_sel = QPushButton("Reemplazar en archivos")
+        self.btn_replace_sel = QPushButton("Sustituir en archivos")
         self.btn_close = QPushButton("Cerrar")
         btns.addWidget(self.btn_search)
         btns.addWidget(self.btn_replace_sel)
@@ -192,8 +192,8 @@ class FindInFilesDialog(QDialog):
 
         QMessageBox.information(
             self,
-            "Reemplazo en archivos",
-            f"Reemplazos: {count_total}\nArchivos modificados: {files_changed}",
+            "Sustitución en archivos",
+            f"Sustituciones: {count_total}\nArchivos modificados: {files_changed}",
         )
 
     def _open_match(self, row, _col):

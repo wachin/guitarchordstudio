@@ -18,7 +18,7 @@ LABELS = [
     "Recargar desde disco",
     "Guardar una copia como...",
 ]
-SHORTCUTS = ["Ctrl+S", "Ctrl+Shift+S", "", "Ctrl+R", ""]
+SHORTCUTS = ["Ctrl+S", "Ctrl+Shift+S", "", "Ctrl+Shift+R", ""]
 
 
 class _MemoryConfig:
@@ -98,6 +98,7 @@ def test_help_buttons_explain_actions_with_examples(
     assert "Guardar como" in messages[4][1]
     assert "A diferencia de" in messages[4][1]
     assert "codificación" in messages[2][1]
+    assert "Ctrl+Mayús+R" in messages[3][1]
 
 
 def test_action_button_triggers_original_action(

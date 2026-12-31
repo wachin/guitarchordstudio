@@ -77,6 +77,8 @@ distributions.
 - Chord transposition by semitones (sharps/flats toggle)
 - Autoscroll with adjustable speed for hands-free rehearsals
 - Search and replace within a document or across multiple files
+- Compact Kate-style find/replace bar (`Ctrl+F` and `Ctrl+R`) with custom
+  previous, next, match-case, regular-expression and close icons
 - Thesaurus integration via system Mythes dictionaries
 - Spell-checking with red underline via system Hunspell dictionaries
 - Customizable monospaced font
@@ -299,12 +301,13 @@ Available line endings: Windows (CRLF), Unix (LF), Mac (CR).
 | Save as | `Ctrl+Shift+S` |
 | Quit | `Ctrl+Q` |
 | Find | `Ctrl+F` |
+| Replace | `Ctrl+R` |
+| Reload from disk | `Ctrl+Shift+R` |
 | Find/Replace in files | `Ctrl+Shift+F` |
 | Thesaurus | `Ctrl+F7` |
 | Select all | `Ctrl+A` |
 | Change font | `Ctrl+Alt+F` |
 | Change max speed | `Ctrl+Shift+V` |
-| About | `Ctrl+H` |
 | Undo | `Ctrl+Z` |
 | Redo | `Ctrl+Shift+Z` |
 | Start/Pause scroll | `Ctrl+Space` |
