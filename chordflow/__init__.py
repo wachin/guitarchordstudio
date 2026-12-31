@@ -1,6 +1,6 @@
 """ChordFlow application package."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 from .app import main
 from .chord_transposer import is_chord_line, transpose_chord, transpose_text
