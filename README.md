@@ -468,6 +468,10 @@ shared linguistic toolkit, translations, hicolor icons, AppStream metadata and
 desktop entries. Both applications are registered as handlers for
 `text/plain`, so `.txt` files can be opened from the file manager.
 
+The package depends on the system `hunspell` and `mythes` engines. It does not
+bundle dictionaries; install the language packages you need, for example
+`hunspell-es mythes-es` or `hunspell-en-us mythes-en-us`.
+
 Build the package from the repository root:
 
 ```bash

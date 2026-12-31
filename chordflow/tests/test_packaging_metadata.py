@@ -119,12 +119,21 @@ def test_python_package_installs_both_applications():
         "share/chordpages/translations"
         in data["tool"]["setuptools"]["data-files"]
     )
+    assert (
+        "share/chordflow/resources"
+        not in data["tool"]["setuptools"]["data-files"]
+    )
     rules = (ROOT / "debian" / "rules").read_text(encoding="utf-8")
     control = (ROOT / "debian" / "control").read_text(encoding="utf-8")
+    depends = control.split("Depends:", 1)[1].split("Description:", 1)[0]
     assert "--buildsystem=pybuild" in rules
     assert "override_dh_auto_test" in rules
     assert "desktop-file-utils" in control
     assert "python3-pyqt6.qtsvg" in control
+    assert "hunspell" in depends
+    assert "mythes" in depends
+    assert "hunspell-" not in depends
+    assert "mythes-" not in depends
 
 
 @pytest.mark.skipif(

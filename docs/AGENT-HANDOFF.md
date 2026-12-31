@@ -98,6 +98,8 @@ baseline rather than assertions that must never change.
   and `/usr/bin/chordpages` work, the shared linguistic toolkit is included,
   and desktop entries, AppStream metadata, hicolor icons and `text/plain`
   associations are installed for opening `.txt` files from the file manager.
+  It depends on system `hunspell` and `mythes` instead of bundling dictionaries;
+  language packages remain user-selected.
 - Both editors show a translated “?” help button at the right of their File
   menu rows for Save, Save As, Save Encoding As, Reload from Disk and Save a
   Copy As. Each popup explains the action and includes examples, including the
