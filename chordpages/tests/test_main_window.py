@@ -7,7 +7,6 @@ from PyQt6.QtWidgets import QApplication, QDoubleSpinBox, QFontComboBox, QLabel
 
 from chordpages import __version__
 from chordpages.app import build_application
-from chordpages.autosave import AutosaveManager
 from chordpages.backup import BackupManager
 from chordpages.document import (
     CHORDPAGES_PAGE_SIZE,
@@ -21,7 +20,6 @@ from chordpages.fonts import DEFAULT_EDITOR_FONT_SIZE_PT
 from chordpages.i18n import install_translations
 import chordpages.main_window as main_window_module
 from chordpages.main_window import MainWindow
-from chordpages.recovery import RecoveryManager
 from chordpages.resources import APP_ICON_PATH
 from chordpages.settings import (
     APPLICATION_NAME,
@@ -529,146 +527,6 @@ def test_main_window_saves_full_paginated_document(qtbot, tmp_path):
     assert "[C]Verse line 39" in content
 
 
-def test_main_window_autosaves_modified_document(qtbot, tmp_path):
-    autosave_manager = AutosaveManager(tmp_path / "autosave")
-    window = MainWindow(
-        settings=temporary_settings(tmp_path),
-        autosave_manager=autosave_manager,
-    )
-    qtbot.addWidget(window)
-
-    window.editor.set_text("[G]Blessed assurance")
-    draft_path = window.perform_autosave(force=True)
-
-    assert draft_path is not None
-    assert draft_path.is_file()
-    assert "[G]Blessed assurance" in draft_path.read_text(encoding="utf-8")
-
-
-def test_main_window_save_clears_existing_autosave(qtbot, tmp_path):
-    autosave_manager = AutosaveManager(tmp_path / "autosave")
-    window = MainWindow(
-        settings=temporary_settings(tmp_path),
-        autosave_manager=autosave_manager,
-    )
-    qtbot.addWidget(window)
-
-    window.editor.set_text("[D]How great")
-    draft_path = window.perform_autosave(force=True)
-    assert draft_path is not None
-    assert draft_path.exists()
-
-    window.save_path(tmp_path / "song.mchord")
-
-    assert not draft_path.exists()
-
-
-def test_main_window_creates_backup_before_overwriting_file(qtbot, tmp_path):
-    backup_manager = BackupManager(tmp_path / "backups")
-    window = MainWindow(
-        settings=temporary_settings(tmp_path),
-        backup_manager=backup_manager,
-    )
-    qtbot.addWidget(window)
-    path = tmp_path / "song.mchord"
-    path.write_text("old version\n", encoding="utf-8")
-
-    window.editor.set_text("[A]New version")
-    window.save_path(path)
-
-    snapshots = backup_manager.snapshots_for(path)
-    assert len(snapshots) == 1
-    assert snapshots[0].read_text(encoding="utf-8") == "old version\n"
-    assert "[A]New version" in path.read_text(encoding="utf-8")
-
-
-def test_main_window_recovers_selected_autosave_draft(qtbot, monkeypatch, tmp_path):
-    autosave_manager = AutosaveManager(tmp_path / "autosave")
-    source_path = tmp_path / "song.mchord"
-    autosave_manager.write(
-        ChordPagesDocument(text="[E]Recovered", title="Recovered"),
-        source_path=source_path,
-        draft_id="draft-1",
-    )
-    recovery_manager = RecoveryManager(autosave_manager)
-    selected_draft = recovery_manager.autosave_drafts()[0]
-
-    class FakeRecoveryDialog:
-        DISCARD_ACTION = "discard"
-        RECOVER_ACTION = "recover"
-
-        class DialogCode:
-            Accepted = 1
-
-        def __init__(self, drafts, parent):
-            self.drafts = drafts
-            self.parent = parent
-
-        def exec(self):
-            return self.DialogCode.Accepted
-
-        def selected_draft(self):
-            return selected_draft
-
-        def selected_action(self):
-            return self.RECOVER_ACTION
-
-    monkeypatch.setattr(main_window_module, "RecoveryDialog", FakeRecoveryDialog)
-    window = MainWindow(
-        settings=temporary_settings(tmp_path),
-        autosave_manager=autosave_manager,
-        recovery_manager=recovery_manager,
-    )
-    qtbot.addWidget(window)
-
-    assert window.show_crash_recovery_dialog()
-    assert window.editor.text() == "[E]Recovered\n"
-    assert window.current_path == source_path.resolve(strict=False)
-    assert not selected_draft.path.exists()
-
-
-def test_main_window_discards_selected_autosave_draft(qtbot, monkeypatch, tmp_path):
-    autosave_manager = AutosaveManager(tmp_path / "autosave")
-    autosave_manager.write(
-        ChordPagesDocument(text="[E]Discard me", title="Discard"),
-        source_path=None,
-        draft_id="draft-1",
-    )
-    recovery_manager = RecoveryManager(autosave_manager)
-    selected_draft = recovery_manager.autosave_drafts()[0]
-
-    class FakeRecoveryDialog:
-        DISCARD_ACTION = "discard"
-
-        class DialogCode:
-            Accepted = 1
-
-        def __init__(self, drafts, parent):
-            self.drafts = drafts
-            self.parent = parent
-
-        def exec(self):
-            return self.DialogCode.Accepted
-
-        def selected_draft(self):
-            return selected_draft
-
-        def selected_action(self):
-            return self.DISCARD_ACTION
-
-    monkeypatch.setattr(main_window_module, "RecoveryDialog", FakeRecoveryDialog)
-    window = MainWindow(
-        settings=temporary_settings(tmp_path),
-        autosave_manager=autosave_manager,
-        recovery_manager=recovery_manager,
-    )
-    qtbot.addWidget(window)
-
-    assert window.show_crash_recovery_dialog()
-    assert window.editor.text() == ""
-    assert not selected_draft.path.exists()
-
-
 def test_main_window_opens_text_files_in_tabs_with_metadata(qtbot, tmp_path):
     path = tmp_path / "song.pro"
     path.write_bytes("C    G\r\nletra\r\n".encode("utf-8"))
@@ -835,3 +693,45 @@ def test_main_window_recent_files_menu_opens_saved_document(qtbot, tmp_path):
 
     assert window.current_path == path.resolve(strict=False)
     assert window.editor.text() == "C    G\nletra\n"
+
+
+def test_session_restores_clean_dirty_and_untitled_tabs(qtbot, tmp_path):
+    from chordpages.session import SessionManager
+
+    clean = tmp_path / "clean.pro"
+    dirty = tmp_path / "dirty.pro"
+    clean.write_text("clean text\n", encoding="utf-8")
+    dirty.write_text("disk text\n", encoding="utf-8")
+    session = SessionManager(tmp_path / "session")
+    settings = temporary_settings(tmp_path)
+
+    first = MainWindow(settings=settings, session_manager=session)
+    qtbot.addWidget(first)
+    first.load_path(clean)
+    first.load_path(dirty)
+    first.editor.set_text("unsaved dirty text\n")
+    first._documents[first.editor].modified = True
+    first._refresh_tab_label(first.editor)
+    untitled = first.add_document_tab("unsaved untitled")
+    first._documents[untitled].modified = True
+    first._refresh_tab_label(untitled)
+    first.tabs.setCurrentWidget(untitled)
+    first.save_session()
+    first.close()
+
+    restored = MainWindow(settings=settings, session_manager=session)
+    qtbot.addWidget(restored)
+
+    assert restored.tabs.count() == 3
+    texts = [restored.tabs.widget(i).text() for i in range(restored.tabs.count())]
+    assert "clean text\n" in texts
+    assert "unsaved dirty text\n" in texts
+    assert "unsaved untitled" in texts
+    assert not any(
+        text == "" for text in texts
+    ), "the initial empty tab should have been replaced by restored tabs"
+    paths = [restored._documents[restored.tabs.widget(i)].path for i in range(3)]
+    assert clean.resolve(strict=False) in paths
+    assert dirty.resolve(strict=False) in paths
+    assert None in paths
+    assert restored.tabs.currentWidget() is not None

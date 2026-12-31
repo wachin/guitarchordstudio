@@ -11,6 +11,12 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 
 @pytest.fixture(autouse=True)
+def isolated_session_data(tmp_path, monkeypatch):
+    """Keep automatic sessions away from the developer's real data folder."""
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+
+
+@pytest.fixture(autouse=True)
 def deterministic_ui_language(qapp):
     """Force the source-language UI so tests do not depend on the host locale.
 

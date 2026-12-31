@@ -56,7 +56,7 @@ baseline rather than assertions that must never change.
   menu are covered. See
   `libs/pyqt6-linguistic-tools/docs/translations.md`.
 - Current toolkit fast suite: 318 passed, 12 skipped, 50 deselected; mypy clean
-  in 37 source files. ChordPages is at 230 tests and ChordFlow at 184. The main
+  in 37 source files. ChordPages is at 217 tests and ChordFlow at 184. The main
   screenshot is `libs/pyqt6-linguistic-tools/images/01-pyqt6-linguistic-tools.png`.
 - The dialog is now a normal modeless window with minimize/maximize/close,
   corner resizing, a screen-aware initial size and remembered geometry in
@@ -75,6 +75,9 @@ baseline rather than assertions that must never change.
   Ctrl+C/Ctrl+X operate on the complete document rather than only the first
   page. ChordFlow remains one editor per tab, so its Ctrl+A already selects the
   complete current file.
+- ChordPages now uses Notepad++-style automatic session restore: the session
+  manifest and dirty/untitled backups are restored on startup without a recovery
+  dialog, while clean saved tabs reopen from disk.
 - Copy/Cut in both editors now publishes plain text only (including Ctrl+C and
   context-menu actions) so LibreOffice/WPS preserve chord spacing without
   Paste Special.
@@ -232,8 +235,8 @@ locally are now verified on Linux:
   and is loaded with `load_bundled_dictionary_catalog()`. Its generator moved
   to `libs/pyqt6-linguistic-tools/tools/fetch-dict-list.py`; the top-level
   `dictionaries.json` and `tools/fetch-dict-list.py` were removed.
-- Validation at this checkpoint: ChordFlow suite 177 passed; ChordPages suite
-  228 passed; toolkit fast suite 318 passed, 12 skipped, 50 deselected; toolkit
+- Validation at this checkpoint: ChordFlow suite 184 passed; ChordPages suite
+  217 passed; toolkit fast suite 318 passed, 12 skipped, 50 deselected; toolkit
   `mypy` clean in 36 source files. The ChordPages suite no longer depends on
   the host locale: `chordpages/tests/conftest.py` installs the
   source-language UI before each test, so a Spanish desktop no longer fails

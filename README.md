@@ -360,9 +360,9 @@ with configurable margins and a multi-page view.
 - Cursor measured with `QTextLayout` for precise alignment
 - Application theme: system, light, and dark
 - Preferences dialog with live language selection
-- Background autosave for crash recovery
+- Automatic session restore for open saved, modified, and untitled tabs
+- Periodic session backups while editing
 - Automatic backups before overwriting documents
-- Recovery dialog on startup if unsaved drafts exist
 - Version snapshots for restorable `.mchord` history
 - Spanish and English translations via Qt Linguist
 - Drag-and-drop file support
@@ -476,7 +476,7 @@ directory. Linux uses lowercase names, while Windows and macOS use
 | ChordFlow settings | `~/.config/guitarchordstudio/chordflow/settings.json` | `%APPDATA%\GuitarChordStudio\ChordFlow\settings.json` | `~/Library/Application Support/GuitarChordStudio/ChordFlow/settings.json` |
 | ChordPages settings | `~/.config/guitarchordstudio/chordpages/settings.json` | `%APPDATA%\GuitarChordStudio\ChordPages\settings.json` | `~/Library/Application Support/GuitarChordStudio/ChordPages/settings.json` |
 | Dictionaries | `~/.local/share/guitarchordstudio/dictionaries/` | `%LOCALAPPDATA%\GuitarChordStudio\dictionaries\` | `~/Library/Application Support/GuitarChordStudio/dictionaries/` |
-| Autosave, backups, snapshots | `~/.local/share/guitarchordstudio/chordpages/` | `%APPDATA%\GuitarChordStudio\ChordPages\` | `~/Library/Application Support/GuitarChordStudio/ChordPages/` |
+| Session, backups, snapshots | `~/.local/share/guitarchordstudio/chordpages/` | `%APPDATA%\GuitarChordStudio\ChordPages\` | `~/Library/Application Support/GuitarChordStudio/ChordPages/` |
 
 The managed dictionary layout is:
 

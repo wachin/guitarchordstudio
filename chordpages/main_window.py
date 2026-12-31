@@ -34,7 +34,6 @@ from PyQt6.QtWidgets import (
     QToolBar,
 )
 
-from chordpages.autosave import DEFAULT_AUTOSAVE_INTERVAL_MS, AutosaveManager
 from chordpages.backup import BackupManager
 from chordpages.document import ChordPagesDocument
 from chordpages.document.text_file import (
@@ -44,10 +43,14 @@ from chordpages.document.text_file import (
     write_text_file,
 )
 from chordpages.document.transpose import transpose_text
+from chordpages.session import (
+    DEFAULT_SESSION_INTERVAL_MS,
+    SessionManager,
+    SessionRecord,
+)
 from chordpages.fonts import default_editor_font, make_editor_font
 from chordpages.i18n import install_translations
 from chordpages.resources import app_icon, toolbar_icon
-from chordpages.recovery import RecoveryDraft, RecoveryManager
 from chordpages.settings import (
     DEFAULT_ICON_SIZE,
     DEFAULT_LANGUAGE,
@@ -75,7 +78,6 @@ from chordpages.ui.page_editor import (
 )
 from chordpages.ui.about_dialog import AboutDialog
 from chordpages.ui.preferences_dialog import PreferencesDialog
-from chordpages.ui.recovery_dialog import RecoveryDialog
 
 
 DEFAULT_ZOOM = 1.4
@@ -144,7 +146,6 @@ class DocumentTab:
     newline: str = DEFAULT_NEWLINE
     file_type: str = DEFAULT_FILE_TYPE
     modified: bool = False
-    autosave_draft_id: str = ""
 
 
 class MainWindow(QMainWindow):
@@ -153,19 +154,16 @@ class MainWindow(QMainWindow):
     def __init__(
         self,
         settings: SettingsManager | None = None,
-        autosave_manager: AutosaveManager | None = None,
         backup_manager: BackupManager | None = None,
-        recovery_manager: RecoveryManager | None = None,
-        autosave_interval_ms: int = DEFAULT_AUTOSAVE_INTERVAL_MS,
+        session_manager: SessionManager | None = None,
+        session_interval_ms: int = DEFAULT_SESSION_INTERVAL_MS,
     ):
         super().__init__()
         self.settings = settings or SettingsManager()
-        self.autosave_manager = autosave_manager or AutosaveManager()
         self.backup_manager = backup_manager or BackupManager()
-        self.recovery_manager = recovery_manager or RecoveryManager(self.autosave_manager)
-        self._autosave_draft_id = AutosaveManager.new_draft_id()
-        self._autosave_dirty = False
-        self._autosave_suspended = False
+        self.session_manager = session_manager or SessionManager()
+        self._session_suspended = False
+        self._restoring_session = False
         self._editor_font = self._load_editor_font()
         self._default_zoom = self.settings.editor_zoom(DEFAULT_ZOOM)
         self._icon_size = self.settings.icon_size(DEFAULT_ICON_SIZE)
@@ -186,10 +184,10 @@ class MainWindow(QMainWindow):
         self._context_tab_index = -1
         self.setAcceptDrops(True)
         self.add_document_tab()
-        self._autosave_timer = QTimer(self)
-        self._autosave_timer.setSingleShot(True)
-        self._autosave_timer.setInterval(max(1, autosave_interval_ms))
-        self._autosave_timer.timeout.connect(self.perform_autosave)
+        self._session_timer = QTimer(self)
+        self._session_timer.setSingleShot(True)
+        self._session_timer.setInterval(max(1, session_interval_ms))
+        self._session_timer.timeout.connect(self.save_session)
         self.setWindowIcon(app_icon())
         self.setCentralWidget(self.tabs)
         self.setWindowTitle(self._window_title())
@@ -210,6 +208,7 @@ class MainWindow(QMainWindow):
         self._sync_page_view_actions()
         self._sync_font_controls()
         self.settings.restore_main_window(self)
+        self._restore_session()
         self.statusBar().showMessage(self.tr("Ready"))
 
     @property
@@ -245,15 +244,16 @@ class MainWindow(QMainWindow):
             file_type=file_info.file_type if file_info else (
                 detect_file_type(path) if path else DEFAULT_FILE_TYPE
             ),
-            autosave_draft_id=AutosaveManager.new_draft_id(),
         )
         self._documents[editor] = metadata
         if metadata.path is not None:
             self._apply_file_view_settings(editor, metadata.path)
-        self._set_tab_text_without_autosave(editor, text)
+        self._set_tab_text_without_session(editor, text)
         tab_index = self.tabs.addTab(editor, self._tab_label(metadata))
         self.tabs.setCurrentIndex(tab_index)
         QTimer.singleShot(0, editor.center_page)
+        if hasattr(self, "_session_timer") and not self._restoring_session:
+            self._schedule_session_save()
         return editor
 
     def close_tab(self, index: int) -> bool:
@@ -261,7 +261,10 @@ class MainWindow(QMainWindow):
             return False
         if not self._confirm_close_tab(index):
             return False
-        return self._close_tab_now(index)
+        closed = self._close_tab_now(index)
+        if closed:
+            self._schedule_session_save()
+        return closed
 
     def _confirm_close_tab(self, index: int) -> bool:
         editor = self.tabs.widget(index)
@@ -292,17 +295,15 @@ class MainWindow(QMainWindow):
         if self.tabs.count() <= 1:
             editor = self.editor
             metadata = self.current_document()
-            self.autosave_manager.clear(metadata.path, metadata.autosave_draft_id)
             metadata.path = None
             metadata.encoding = DEFAULT_ENCODING
             metadata.newline = DEFAULT_NEWLINE
             metadata.file_type = DEFAULT_FILE_TYPE
             metadata.modified = False
-            metadata.autosave_draft_id = AutosaveManager.new_draft_id()
             editor.set_editor_font(self._editor_font)
             editor.set_zoom(self._default_zoom)
             editor.set_pages_per_row(self._default_pages_per_row)
-            self._set_tab_text_without_autosave(editor, "")
+            self._set_tab_text_without_session(editor, "")
             self.current_path = None
             self._refresh_tab_label(editor)
             self._update_encoding_label()
@@ -311,24 +312,25 @@ class MainWindow(QMainWindow):
             self._sync_page_view_actions()
             self._sync_font_controls()
             self._update_window_title()
+            if not self._restoring_session:
+                self._schedule_session_save()
             return True
         editor = self.tabs.widget(index)
         if not isinstance(editor, PageEditor):
             return False
         metadata = self._documents.pop(editor, None)
-        if metadata is not None:
-            self.autosave_manager.clear(metadata.path, metadata.autosave_draft_id)
         self.tabs.removeTab(index)
         editor.deleteLater()
         self._handle_current_tab_changed(self.tabs.currentIndex())
+        if not self._restoring_session:
+            self._schedule_session_save()
         return True
 
     def _handle_current_tab_changed(self, _index: int) -> None:
         metadata = self.current_document()
         self.current_path = metadata.path
         self._update_encoding_label()
-        self._autosave_draft_id = metadata.autosave_draft_id
-        self._autosave_dirty = metadata.modified
+        self._session_dirty = metadata.modified
         if hasattr(self, "zoom_in_action"):
             self._sync_zoom_actions()
         if hasattr(self, "zoom_label"):
@@ -341,7 +343,7 @@ class MainWindow(QMainWindow):
         self._show_file_metadata_message()
 
     def _handle_editor_text_changed(self, editor: PageEditor) -> None:
-        if self._autosave_suspended:
+        if self._session_suspended:
             return
         metadata = self._documents.get(editor)
         if metadata is None:
@@ -349,7 +351,7 @@ class MainWindow(QMainWindow):
         metadata.modified = True
         self._refresh_tab_label(editor)
         if editor is self.editor:
-            self._schedule_autosave()
+            self._schedule_session_save()
 
     def _tab_label(self, metadata: DocumentTab) -> str:
         label = metadata.path.name if metadata.path else self.tr("Untitled")
@@ -369,12 +371,12 @@ class MainWindow(QMainWindow):
             and self.editor.text() == ""
         )
 
-    def _set_tab_text_without_autosave(self, editor: PageEditor, text: str) -> None:
-        self._autosave_suspended = True
+    def _set_tab_text_without_session(self, editor: PageEditor, text: str) -> None:
+        self._session_suspended = True
         try:
             editor.set_text(text)
         finally:
-            self._autosave_suspended = False
+            self._session_suspended = False
 
     def _update_window_title(self) -> None:
         metadata = self.current_document()
@@ -467,13 +469,11 @@ class MainWindow(QMainWindow):
                     self.tr("Could not rename file: {error}").format(error=exc),
                 )
                 return
-            self.autosave_manager.clear(old_path, metadata.autosave_draft_id)
             old_recent = old_path
         else:
             old_recent = None
 
         metadata.path = target.resolve(strict=False)
-        metadata.autosave_draft_id = AutosaveManager.new_draft_id()
         if old_recent is not None:
             remaining = [
                 recent
@@ -490,6 +490,7 @@ class MainWindow(QMainWindow):
         self._update_encoding_label()
         self._update_window_title()
         self._rebuild_recent_files_menu()
+        self._schedule_session_save()
 
     def save_document(self) -> None:
         if self.current_path is None:
@@ -572,7 +573,7 @@ class MainWindow(QMainWindow):
             metadata.newline = file_info.newline
             metadata.file_type = file_info.file_type
             self._apply_file_view_settings(editor, resolved_path)
-            self._set_tab_text_without_autosave(editor, text)
+            self._set_tab_text_without_session(editor, text)
         else:
             editor = self.add_document_tab(text=text, path=resolved_path, file_info=file_info)
             metadata = self._documents[editor]
@@ -582,6 +583,7 @@ class MainWindow(QMainWindow):
         self.settings.remember_file(path)
         self._rebuild_recent_files_menu()
         self._update_encoding_label()
+        self._schedule_session_save()
         self._sync_zoom_actions()
         self._sync_zoom_display()
         self._sync_page_view_actions()
@@ -599,7 +601,6 @@ class MainWindow(QMainWindow):
     def save_path(self, path: Path) -> None:
         metadata = self.current_document()
         previous_path = metadata.path
-        previous_draft_id = metadata.autosave_draft_id
         if path.is_file():
             try:
                 self.backup_manager.create_snapshot(path)
@@ -626,15 +627,14 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, self.tr("Save Failed"), str(exc))
             return
 
-        self.autosave_manager.clear(previous_path, previous_draft_id)
         metadata.path = path.resolve(strict=False)
         self.current_path = metadata.path
         self._persist_file_view_settings(metadata)
-        self.autosave_manager.clear(metadata.path, metadata.autosave_draft_id)
         metadata.modified = False
         self._refresh_tab_label(self.editor)
-        self._autosave_dirty = False
-        self._autosave_timer.stop()
+        self._session_dirty = False
+        self._session_timer.stop()
+        self._schedule_session_save()
         self.settings.remember_file(path)
         self.settings.sync()
         self._rebuild_recent_files_menu()
@@ -811,7 +811,7 @@ class MainWindow(QMainWindow):
         if transposed == current_text:
             self.statusBar().showMessage(self.tr("No chords found to transpose"))
             return
-        self._set_tab_text_without_autosave(self.editor, transposed)
+        self._set_tab_text_without_session(self.editor, transposed)
         self._handle_editor_text_changed(self.editor)
         self.statusBar().showMessage(
             self.tr("Transposed chords: {semitones:+d}").format(semitones=semitones)
@@ -841,60 +841,92 @@ class MainWindow(QMainWindow):
     def set_multiple_page_view(self) -> None:
         self.set_pages_per_row(MULTIPLE_PAGE_VIEW_COLUMNS)
 
-    def perform_autosave(self, force: bool = False) -> Path | None:
-        """Write a crash-recovery draft when the document has pending edits."""
-        self._autosave_timer.stop()
-        metadata = self.current_document()
-        self.current_path = metadata.path
-        self._autosave_draft_id = metadata.autosave_draft_id
-        self._autosave_dirty = metadata.modified
-        if not force and not self._autosave_dirty:
+    def save_session(self) -> Path | None:
+        """Write all open tabs to the automatic session snapshot."""
+        self._session_timer.stop()
+        if self._restoring_session:
             return None
-
-        text = self.editor.text()
-        if self.current_path is None and not text.strip():
-            self._clear_current_autosave()
-            return None
-
+        records = [
+            SessionRecord(
+                path=metadata.path,
+                text=editor.text(),
+                encoding=metadata.encoding,
+                newline=metadata.newline,
+                file_type=metadata.file_type,
+                modified=metadata.modified,
+            )
+            for editor, metadata in self._documents.items()
+        ]
         try:
-            draft = self.autosave_manager.write(
-                ChordPagesDocument(text=text),
-                source_path=self.current_path,
-                draft_id=self._autosave_draft_id,
+            return self.session_manager.save(
+                records,
+                current_index=self.tabs.currentIndex(),
             )
         except OSError as exc:
             self.statusBar().showMessage(
-                self.tr("Autosave failed: {error}").format(error=exc)
+                self.tr("Could not save session: {error}").format(error=exc)
             )
             return None
 
-        self._autosave_dirty = False
-        self.statusBar().showMessage(self.tr("Autosaved draft"))
-        return draft.path
+    def _restore_session(self) -> None:
+        """Restore the previous tabs automatically, without a recovery dialog."""
+        snapshot = self.session_manager.load()
+        if not snapshot.entries:
+            return
+        self._restoring_session = True
+        initial_editor = self.editor
+        restored: dict[int, PageEditor] = {}
+        try:
+            for entry_index, entry in enumerate(snapshot.entries):
+                path = entry.path
+                text: str | None = entry.text
+                encoding = entry.encoding
+                newline = entry.newline
+                file_type = entry.file_type
+                modified = entry.modified if text is not None else False
 
-    def show_crash_recovery_dialog(self) -> bool:
-        """Show recoverable autosave drafts, returning whether one was handled."""
-        drafts = self.recovery_manager.autosave_drafts()
-        if not drafts:
-            return False
+                if text is None:
+                    if path is None or not path.is_file():
+                        continue
+                    try:
+                        file_info = read_text_file(path)
+                    except OSError:
+                        continue
+                    if file_info.file_type == "chordpages":
+                        text = ChordPagesDocument.from_mchord(file_info.text).text
+                    else:
+                        text = file_info.text
+                    encoding = file_info.encoding
+                    newline = file_info.newline
+                    file_type = file_info.file_type
 
-        dialog = RecoveryDialog(drafts, self)
-        if dialog.exec() != RecoveryDialog.DialogCode.Accepted:
-            return False
+                editor = self.add_document_tab(
+                    text=text,
+                    path=path,
+                    file_info=TextFileInfo(
+                        text=text,
+                        encoding=encoding,
+                        newline=newline,
+                        file_type=file_type,
+                    ),
+                )
+                metadata = self._documents[editor]
+                metadata.modified = modified
+                self._refresh_tab_label(editor)
+                restored[entry_index] = editor
 
-        draft = dialog.selected_draft()
-        if draft is None:
-            return False
-
-        if dialog.selected_action() == RecoveryDialog.DISCARD_ACTION:
-            self.recovery_manager.discard(draft)
-            self.statusBar().showMessage(self.tr("Discarded autosaved draft"))
-            return True
-
-        self._recover_draft(draft)
-        self.recovery_manager.discard(draft)
-        self.statusBar().showMessage(self.tr("Recovered autosaved draft"))
-        return True
+            if restored:
+                initial_index = self.tabs.indexOf(initial_editor)
+                if initial_index >= 0 and self.tabs.count() > 1:
+                    self._close_tab_now(initial_index)
+                target = restored.get(snapshot.current_index)
+                if target is None:
+                    target = restored[max(restored)]
+                self.tabs.setCurrentWidget(target)
+                self._handle_current_tab_changed(self.tabs.currentIndex())
+        finally:
+            self._restoring_session = False
+            self._session_suspended = False
 
     def _create_actions(self) -> None:
         self.new_action = QAction(self.tr("New"), self)
@@ -1923,43 +1955,16 @@ class MainWindow(QMainWindow):
             application_name=WINDOW_TITLE_NAME
         )
 
-    def _schedule_autosave(self) -> None:
-        if self._autosave_suspended:
+    def _schedule_session_save(self) -> None:
+        if self._session_suspended or self._restoring_session:
             return
+        self._session_dirty = True
+        self._session_timer.start()
 
-        metadata = self.current_document()
-        metadata.modified = True
-        self._autosave_draft_id = metadata.autosave_draft_id
-        self.current_path = metadata.path
-        self._autosave_dirty = True
-        self._autosave_timer.start()
-
-    def _set_editor_text_without_autosave(self, text: str) -> None:
-        self._set_tab_text_without_autosave(self.editor, text)
-        self._autosave_dirty = False
-        self._autosave_timer.stop()
-
-    def _clear_current_autosave(self) -> None:
-        metadata = self.current_document()
-        self.autosave_manager.clear(metadata.path, metadata.autosave_draft_id)
-        metadata.modified = False
-        self._refresh_tab_label(metadata.editor)
-        self._autosave_dirty = False
-        self._autosave_timer.stop()
-
-    def _recover_draft(self, draft: RecoveryDraft) -> None:
-        editor = self.add_document_tab(
-            text=draft.document.text,
-            path=draft.source_path,
-            file_info=None,
-        )
-        metadata = self._documents[editor]
-        metadata.file_type = detect_file_type(draft.source_path) if draft.source_path else "chordpages"
-        metadata.modified = True
-        self.current_path = metadata.path
-        self._autosave_draft_id = metadata.autosave_draft_id
-        self._refresh_tab_label(editor)
-        self._update_window_title()
+    def _set_editor_text_without_session(self, text: str) -> None:
+        self._set_tab_text_without_session(self.editor, text)
+        self._session_dirty = False
+        self._session_timer.stop()
 
     def dragEnterEvent(self, event: QDragEnterEvent) -> None:
         if event.mimeData().hasUrls():
@@ -1982,10 +1987,6 @@ class MainWindow(QMainWindow):
         event.acceptProposedAction()
 
     def closeEvent(self, event) -> None:  # noqa: ANN001 - Qt override
-        current_index = self.tabs.currentIndex()
-        for index in range(self.tabs.count()):
-            self.tabs.setCurrentIndex(index)
-            self.perform_autosave()
-        self.tabs.setCurrentIndex(current_index)
+        self.save_session()
         self.settings.save_main_window(self)
         super().closeEvent(event)
