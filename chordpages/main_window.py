@@ -77,6 +77,7 @@ from chordpages.ui.page_editor import (
     SINGLE_PAGE_VIEW_COLUMNS,
 )
 from chordpages.ui.about_dialog import AboutDialog
+from chordpages.ui.menu_help import add_help_menu_action
 from chordpages.ui.preferences_dialog import PreferencesDialog
 from chordpages.ui.save_encoding_dialog import SaveEncodingDialog
 
@@ -185,6 +186,7 @@ class MainWindow(QMainWindow):
         self.use_sharps = True
         self._apply_current_theme()
         self._documents: dict[PageEditor, DocumentTab] = {}
+        self._help_menu_rows = []
         self.tabs = QTabWidget()
         self.tabs.setObjectName("documentTabs")
         self._apply_tab_style()
@@ -1505,18 +1507,75 @@ class MainWindow(QMainWindow):
                 break
         self.tabs.setCurrentIndex(current)
 
+    def _add_file_help_action(self, menu, action, help_provider) -> None:
+        if action not in self.actions():
+            self.addAction(action)
+        row = add_help_menu_action(
+            menu,
+            action,
+            help_provider,
+            lambda dark: toolbar_icon("help-circle", dark=dark),
+        )
+        row.help_button.setToolTip(self.tr("Help"))
+        row.help_button.setAccessibleName(self.tr("Help"))
+        self._help_menu_rows.append(row)
+
     def _create_menus(self) -> None:
         self.file_menu = self.menuBar().addMenu(self.tr("File"))
         self.file_menu.addAction(self.new_action)
         self.file_menu.addAction(self.open_action)
         self.recent_menu = QMenu(self.tr("Open Recent"), self)
         self.file_menu.addMenu(self.recent_menu)
-        self.file_menu.addAction(self.save_action)
-        self.file_menu.addAction(self.save_as_action)
-        self.file_menu.addAction(self.save_copy_action)
-        self.file_menu.addAction(self.save_encoding_action)
+        self._add_file_help_action(
+            self.file_menu,
+            self.save_action,
+            lambda: self.tr(
+                "Save the current document to its existing file. If it has no path yet, "
+                "Save asks where to store it. Shortcut: Ctrl+S.\n\n"
+                "Example: after editing a chord line, press Ctrl+S to overwrite the same file."
+            ),
+        )
+        self._add_file_help_action(
+            self.file_menu,
+            self.save_as_action,
+            lambda: self.tr(
+                "Save the document under a new path and continue working with that new file. "
+                "The tab name, recent files and later Save use the new path. "
+                "Shortcut: Ctrl+Shift+S.\n\n"
+                "Example: choose 'Canción v2.pro' and later Save writes to that new file. "
+                "Unlike 'Save a Copy As', this changes the current file."
+            ),
+        )
+        self._add_file_help_action(
+            self.file_menu,
+            self.save_encoding_action,
+            lambda: self.tr(
+                "Choose an encoding and line ending, then save the document to a new path. "
+                "The new path becomes the current document path. Use this when the file "
+                "needs a different encoding or line ending.\n\n"
+                "Example: convert an old ANSI file to UTF-8 while preserving chord alignment."
+            ),
+        )
+        self._add_file_help_action(
+            self.file_menu,
+            self.reload_action,
+            lambda: self.tr(
+                "Reload the current file from disk. If you have local changes, ChordPages "
+                "asks before discarding them. Shortcut: Ctrl+R.\n\n"
+                "Example: after editing the same song in another program, reload it here."
+            ),
+        )
+        self._add_file_help_action(
+            self.file_menu,
+            self.save_copy_action,
+            lambda: self.tr(
+                "Save a copy at another path without changing the current file path or "
+                "the tab name. Later Save still writes to the original file.\n\n"
+                "Example: save a backup copy to another folder before making large changes. "
+                "Unlike 'Save As', this does not switch the current file to the copy."
+            ),
+        )
         self.file_menu.addSeparator()
-        self.file_menu.addAction(self.reload_action)
         self.file_menu.addAction(self.export_pdf_action)
         self.file_menu.addSeparator()
         self.file_menu.addAction(self.quit_action)

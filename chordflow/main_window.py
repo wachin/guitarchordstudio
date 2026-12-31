@@ -63,6 +63,7 @@ from .session import (
 )
 from .search_dialog import FindInFilesDialog, SynonymsDialog
 from .ui.about_dialog import AboutDialog
+from .ui.menu_help import add_help_menu_action
 from .ui.save_encoding_dialog import SaveEncodingDialog
 from .spellcheck import build_language_menu, install_spell_checker
 from .theme import (
@@ -187,6 +188,7 @@ class TextScrollerApp(QMainWindow):
         self._session_enabled = restore_session
         self._readonly = readonly
         self._pinned_widgets: set[QWidget] = set()
+        self._help_menu_rows = []
         self._disk_stats: dict[str, tuple[int | None, int | None]] = {}
         self._session_timer = QTimer(self)
         self._session_timer.setSingleShot(True)
@@ -650,10 +652,24 @@ class TextScrollerApp(QMainWindow):
         if current_widget:
             current_widget.cut()
 
+    def _add_file_help_action(self, menu, action, help_provider) -> None:
+        if action not in self.actions():
+            self.addAction(action)
+        row = add_help_menu_action(
+            menu,
+            action,
+            help_provider,
+            lambda dark: toolbar_icon("help-circle", dark=dark),
+        )
+        row.help_button.setToolTip(self.tr("Help"))
+        row.help_button.setAccessibleName(self.tr("Help"))
+        self._help_menu_rows.append(row)
+
     def create_menu_bar(self):
         menu_bar = self.menuBar()
 
         file_menu = menu_bar.addMenu("Archivo")
+        self.file_menu = file_menu
 
         new_action = QAction("Nuevo archivo", self)
         new_action.triggered.connect(self.add_new_tab)
@@ -671,25 +687,69 @@ class TextScrollerApp(QMainWindow):
         save_action = QAction("Guardar", self)
         save_action.triggered.connect(self.save_file)
         save_action.setShortcut("Ctrl+S")
-        file_menu.addAction(save_action)
+        self._add_file_help_action(
+            file_menu,
+            save_action,
+            lambda: self.tr(
+                "Save the current document to its existing file. If it has no path yet, "
+                "Save asks where to store it. Shortcut: Ctrl+S.\n\n"
+                "Example: after editing a chord line, press Ctrl+S to overwrite the same file."
+            ),
+        )
 
         save_as_action = QAction("Guardar como", self)
         save_as_action.triggered.connect(self.save_file_as_original)
         save_as_action.setShortcut("Ctrl+Shift+S")
-        file_menu.addAction(save_as_action)
+        self._add_file_help_action(
+            file_menu,
+            save_as_action,
+            lambda: self.tr(
+                "Save the document under a new path and continue working with that new file. "
+                "The tab name, recent files and later Save use the new path. "
+                "Shortcut: Ctrl+Shift+S.\n\n"
+                "Example: choose 'Cancion v2.txt' and later Save writes to that new file. "
+                "Unlike 'Save a Copy As', this changes the current file."
+            ),
+        )
 
-        save_as_encoding_action = QAction("Guardar Codificacion como...", self)
+        save_as_encoding_action = QAction("Guardar codificación como...", self)
         save_as_encoding_action.triggered.connect(self.save_file_with_encoding)
-        file_menu.addAction(save_as_encoding_action)
+        self._add_file_help_action(
+            file_menu,
+            save_as_encoding_action,
+            lambda: self.tr(
+                "Choose an encoding and line ending, then save the document to a new path. "
+                "The new path becomes the current document path. Use this when the file "
+                "needs a different encoding or line ending.\n\n"
+                "Example: convert an old ANSI file to UTF-8 while preserving chord alignment."
+            ),
+        )
 
         reload_action = QAction("Recargar desde disco", self)
         reload_action.setShortcut("Ctrl+R")
         reload_action.triggered.connect(self.reload_current_from_disk)
-        file_menu.addAction(reload_action)
+        self._add_file_help_action(
+            file_menu,
+            reload_action,
+            lambda: self.tr(
+                "Reload the current file from disk. If you have local changes, ChordFlow "
+                "asks before discarding them. Shortcut: Ctrl+R.\n\n"
+                "Example: after editing the same song in another program, reload it here."
+            ),
+        )
 
         save_copy_action = QAction("Guardar una copia como...", self)
         save_copy_action.triggered.connect(self.save_file_copy_as)
-        file_menu.addAction(save_copy_action)
+        self._add_file_help_action(
+            file_menu,
+            save_copy_action,
+            lambda: self.tr(
+                "Save a copy at another path without changing the current file path or "
+                "the tab name. Later Save still writes to the original file.\n\n"
+                "Example: save a backup copy to another folder before making large changes. "
+                "Unlike 'Save As', this does not switch the current file to the copy."
+            ),
+        )
 
         file_menu.addSeparator()
 

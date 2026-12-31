@@ -86,6 +86,8 @@ distributions.
 - Reload from disk and detection of files changed by other programs
 - Encoding and line-ending conversion
 - Save a Copy As without changing the current file
+- Contextual “?” buttons in the File menu, with examples, for Save, Save As,
+  Save Encoding As, Reload from Disk and Save a Copy As
 - Pinned tabs and close-all-unchanged actions
 - Command-line options for opening files, read-only mode and cursor position
 - Undo/redo support
@@ -371,6 +373,8 @@ with configurable margins and a multi-page view.
 - Periodic session backups while editing
 - Reload from disk and detection of files changed by other programs
 - Save Encoding As, encoding/line-ending conversion and Save a Copy As
+- Contextual “?” buttons in the File menu, with translated examples, for Save,
+  Save As, Save Encoding As, Reload from Disk and Save a Copy As
 - Pinned tabs and close-all-unchanged actions
 - Configurable recent-file history and command-line options
 - Automatic backups before overwriting documents
