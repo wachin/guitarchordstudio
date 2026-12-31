@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.wachin.ChordFlow.desktop</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer id="io.github.wachin">
+    <name>Washington Indacochea Delgado</name>
+  </developer>
+  <launchable type="desktop-id">io.github.wachin.ChordFlow.desktop</launchable>
+  <name>ChordFlow</name>
+  <summary>Lyrics and chords reader and editor</summary>
+  <summary xml:lang="es">Lector y editor de letras con acordes</summary>
+  <description>
+    <p>
+      ChordFlow is a tabbed plain-text editor for guitarists, singers and
+      musicians who work with chord sheets stored as .txt files.
+    </p>
+    <ul>
+      <li>Open several songs in tabs</li>
+      <li>Transpose chords by semitones</li>
+      <li>Autoscroll lyrics during practice</li>
+      <li>Find and replace within a document or across files</li>
+      <li>Spell checking and synonyms from system dictionaries</li>
+    </ul>
+  </description>
+  <url type="homepage">https://github.com/wachin/guitarchordstudio</url>
+  <url type="bugtracker">https://github.com/wachin/guitarchordstudio/issues</url>
+  <project_group>GuitarChordStudio</project_group>
+  <provides>
+    <binary>chordflow</binary>
+  </provides>
+  <categories>
+    <category>Utility</category>
+    <category>TextEditor</category>
+  </categories>
+  <keywords>
+    <keyword>chords</keyword>
+    <keyword>lyrics</keyword>
+    <keyword>music</keyword>
+    <keyword>guitar</keyword>
+    <keyword>text editor</keyword>
+  </keywords>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.2.0" date="2026-12-31">
+      <description>
+        <p>
+          Adds automatic sessions, reload from disk, encoding conversion,
+          window geometry persistence, compact search and companion help.
+        </p>
+      </description>
+    </release>
+    <release version="0.1.0" date="2026-12-31">
+      <description>
+        <p>Initial public release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

@@ -1,0 +1,19 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=ChordPages
+Name[es]=ChordPages
+GenericName=Chord Sheet Page Editor
+GenericName[es]=Editor de hojas de acordes por páginas
+Comment=Edit chord songs on paginated pages
+Comment[es]=Edita canciones con acordes en páginas
+Exec=chordpages %F
+TryExec=chordpages
+Icon=chordpages
+Terminal=false
+Categories=Utility;TextEditor;
+Keywords=chords;lyrics;chordpro;pages;songbook;editor;
+Keywords[es]=acordes;letras;chordpro;páginas;cancionero;editor;
+MimeType=text/plain;
+StartupNotify=true
+StartupWMClass=chordpages

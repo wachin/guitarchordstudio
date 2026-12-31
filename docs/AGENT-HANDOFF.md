@@ -56,7 +56,7 @@ baseline rather than assertions that must never change.
   menu are covered. See
   `libs/pyqt6-linguistic-tools/docs/translations.md`.
 - Current toolkit fast suite: 318 passed, 12 skipped, 50 deselected; mypy clean
-  in 37 source files. ChordPages is at 241 tests and ChordFlow at 200. The main
+  in 37 source files. ChordPages is at 241 tests and ChordFlow at 206. The main
   screenshot is `libs/pyqt6-linguistic-tools/images/01-pyqt6-linguistic-tools.png`.
 - The dialog is now a normal modeless window with minimize/maximize/close,
   corner resizing, a screen-aware initial size and remembered geometry in
@@ -94,6 +94,10 @@ baseline rather than assertions that must never change.
 - ChordPages now provides **Edit → Find/Replace in Files...** (`Ctrl+Shift+F`)
   with recursive folder search, whole-word and regular-expression options,
   replace in files, and double-click navigation to matches.
+- The Debian package now builds a functional suite: both `/usr/bin/chordflow`
+  and `/usr/bin/chordpages` work, the shared linguistic toolkit is included,
+  and desktop entries, AppStream metadata, hicolor icons and `text/plain`
+  associations are installed for opening `.txt` files from the file manager.
 - Both editors show a translated “?” help button at the right of their File
   menu rows for Save, Save As, Save Encoding As, Reload from Disk and Save a
   Copy As. Each popup explains the action and includes examples, including the
@@ -265,7 +269,7 @@ locally are now verified on Linux:
   and is loaded with `load_bundled_dictionary_catalog()`. Its generator moved
   to `libs/pyqt6-linguistic-tools/tools/fetch-dict-list.py`; the top-level
   `dictionaries.json` and `tools/fetch-dict-list.py` were removed.
-- Validation at this checkpoint: ChordFlow suite 200 passed; ChordPages suite
+- Validation at this checkpoint: ChordFlow suite 206 passed; ChordPages suite
   241 passed; toolkit fast suite 318 passed, 12 skipped, 50 deselected; toolkit
   `mypy` clean in 36 source files. The ChordPages suite no longer depends on
   the host locale: `chordpages/tests/conftest.py` installs the

@@ -1,0 +1,19 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=ChordFlow
+Name[es]=ChordFlow
+GenericName=Lyrics and Chords Editor
+GenericName[es]=Editor de letras y acordes
+Comment=Read, edit and transpose songs with chords
+Comment[es]=Lee, edita y transpone canciones con acordes
+Exec=chordflow %F
+TryExec=chordflow
+Icon=chordflow
+Terminal=false
+Categories=Utility;TextEditor;
+Keywords=chords;lyrics;music;guitar;transpose;editor;
+Keywords[es]=acordes;letras;música;guitarra;transponer;editor;
+MimeType=text/plain;
+StartupNotify=true
+StartupWMClass=chordflow

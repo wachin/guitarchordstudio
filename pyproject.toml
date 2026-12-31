@@ -15,15 +15,35 @@ dependencies = [
 
 [project.gui-scripts]
 chordflow = "chordflow.app:main"
+chordpages = "chordpages.app:main"
+
+[tool.setuptools]
+py-modules = ["guitarchordstudio_paths"]
 
 [tool.setuptools.packages.find]
-where = [".", "chordpages"]
-include = ["chordflow*", "chordpages*"]
+where = [
+    ".",
+    "chordpages",
+    "libs/pyqt6-linguistic-tools/src",
+    "libs/pyqt6-linguistic-tools/libs/spylls",
+    "libs/pyqt6-linguistic-tools/libs/pythes",
+]
+include = [
+    "chordflow*",
+    "chordpages*",
+    "pyqt6_linguistic_tools*",
+    "spylls*",
+    "pythes*",
+]
+exclude = ["chordflow.tests*", "chordpages.tests*", "spylls.tests*"]
 
 [tool.setuptools.package-data]
 chordflow = ["dicts/**/*.aff", "dicts/**/*.dic", "dicts/**/*.dat", "dicts/**/*.idx", "assets/*.svg", "assets/toolbar/*.svg"]
 chordpages = ["assets/*.svg", "assets/toolbar/*.svg"]
+"pyqt6_linguistic_tools" = ["data/*.json", "translations/*.qm", "translations/*.ts"]
+"spylls.hunspell" = ["data/**/*.aff", "data/**/*.dic", "data/**/README*"]
 
 [tool.setuptools.data-files]
-"share/chordflow/translations" = ["translations/*.qm"]
-"share/chordflow/resources" = ["resources/dicts/**/*"]
+"share/chordflow/translations" = ["translations/chordflow_*.qm"]
+"share/chordpages/translations" = ["translations/chordpages_*.qm"]
+"share/chordflow/resources" = ["resources/dicts/**/*.*"]

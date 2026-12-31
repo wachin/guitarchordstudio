@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.wachin.ChordPages.desktop</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer id="io.github.wachin">
+    <name>Washington Indacochea Delgado</name>
+  </developer>
+  <launchable type="desktop-id">io.github.wachin.ChordPages.desktop</launchable>
+  <name>ChordPages</name>
+  <summary>Page-oriented chord sheet editor</summary>
+  <summary xml:lang="es">Editor de hojas de acordes por páginas</summary>
+  <description>
+    <p>
+      ChordPages is a WYSIWYG editor for chord sheets and worship songs. It
+      lays out content on real pages ready for printing and PDF export.
+    </p>
+    <ul>
+      <li>Edit chord sheets on A4, Letter or custom pages</li>
+      <li>Configure margins, fonts and zoom</li>
+      <li>Export paginated documents to PDF</li>
+      <li>Find and replace across pages and files</li>
+      <li>Spell checking and synonyms from system dictionaries</li>
+    </ul>
+  </description>
+  <url type="homepage">https://github.com/wachin/guitarchordstudio</url>
+  <url type="bugtracker">https://github.com/wachin/guitarchordstudio/issues</url>
+  <project_group>GuitarChordStudio</project_group>
+  <provides>
+    <binary>chordpages</binary>
+  </provides>
+  <categories>
+    <category>Utility</category>
+    <category>TextEditor</category>
+  </categories>
+  <keywords>
+    <keyword>chords</keyword>
+    <keyword>lyrics</keyword>
+    <keyword>chordpro</keyword>
+    <keyword>songbook</keyword>
+    <keyword>text editor</keyword>
+  </keywords>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.2.0" date="2026-12-31">
+      <description>
+        <p>
+          Adds automatic sessions, reload from disk, encoding conversion,
+          Save Encoding As, Save a Copy As, pinned tabs, command-line options
+          and contextual help.
+        </p>
+      </description>
+    </release>
+    <release version="0.1.0" date="2026-12-31">
+      <description>
+        <p>Initial public release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

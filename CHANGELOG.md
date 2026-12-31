@@ -15,6 +15,9 @@ All notable changes to GuitarChordStudio are documented in this file.
 - ChordPages now includes Find/Replace in Files (`Ctrl+Shift+F`) with recursive
   search, case, whole-word and regular-expression options, replace across
   files, and double-click navigation to each match.
+- Debian packaging now installs both applications, their shared linguistic
+  toolkit, translations, hicolor icons, AppStream metadata and desktop entries
+  that register `.txt` files for opening from the file manager.
 
 ### Changed
 

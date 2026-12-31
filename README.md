@@ -461,6 +461,27 @@ These options work on Linux, Windows and macOS because they are parsed with
 `QCommandLineParser`. The same session, reload, external-change, encoding,
 pinned-tab and Save a Copy features are available in both applications.
 
+## Debian and Ubuntu packages
+
+The `chordflow` Debian package installs both ChordFlow and ChordPages, their
+shared linguistic toolkit, translations, hicolor icons, AppStream metadata and
+desktop entries. Both applications are registered as handlers for
+`text/plain`, so `.txt` files can be opened from the file manager.
+
+Build the package from the repository root:
+
+```bash
+sudo apt install build-essential dpkg-dev debhelper dh-python python3-all \
+  pybuild-plugin-pyproject pyqt6-dev-tools
+dpkg-buildpackage -us -uc -b
+sudo apt install ../chordflow_*_all.deb
+```
+
+The generated package name includes its version, for example
+`chordflow_0.2.0-1_all.deb`. The desktop launchers are installed in
+`/usr/share/applications` and their metadata in `/usr/share/metainfo`; the
+icons use the hicolor theme.
+
 ## Running the Tests
 
 ```bash

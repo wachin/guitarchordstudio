@@ -1,0 +1,6 @@
+packaging/io.github.wachin.ChordFlow.desktop usr/share/applications
+packaging/io.github.wachin.ChordPages.desktop usr/share/applications
+packaging/io.github.wachin.ChordFlow.appdata.xml usr/share/metainfo
+packaging/io.github.wachin.ChordPages.appdata.xml usr/share/metainfo
+chordflow/assets/chordflow.svg usr/share/icons/hicolor/scalable/apps
+chordpages/assets/chordpages.svg usr/share/icons/hicolor/scalable/apps

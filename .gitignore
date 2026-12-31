@@ -18,6 +18,12 @@ dist/
 *.egg-info/
 *.egg
 *.whl
+/.pybuild/
+/debian/chordflow/
+/debian/.debhelper/
+/debian/files
+/debian/*.substvars
+/debian/debhelper-build-stamp
 
 # --- Testing ---
 .pytest_cache/

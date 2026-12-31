@@ -2,11 +2,16 @@ chordflow (0.2.0-1) unstable; urgency=medium
 
   * Add automatic Notepad++-style session restore in ChordPages and ChordFlow.
   * Add Reload from Disk, external-change detection, encoding/line-ending
-    conversion, Save Encoding As, Save a Copy As, pinned tabs, selective close
-    actions, configurable recent files, and cross-platform command-line options.
+    conversion, Save Encoding As, Save a Copy As, pinned tabs, selective
+    close actions, configurable recent files, and command-line options.
   * Add contextual File-menu help with examples and translations.
-  * Add a compact Kate-style find and replace bar with custom icons to ChordFlow.
+  * Add a compact Kate-style find and replace bar with custom icons to
+    ChordFlow.
   * Persist ChordFlow window geometry and match ChordPages tab styling.
+  * Install both applications and the shared linguistic toolkit from the
+    Python package.
+  * Add desktop entries, AppStream metadata, hicolor icons and text/plain
+    file associations for ChordFlow and ChordPages.
 
  -- Your Name <you@example.com>  Thu, 31 Dec 2026 12:21:00 -0500
 
