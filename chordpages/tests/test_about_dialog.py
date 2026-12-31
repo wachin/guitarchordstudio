@@ -40,6 +40,14 @@ def test_about_dialog_has_icon_description_and_technologies(qtbot):
     assert any("Technologies used" in text for text in labels)
     credits = dialog.findChild(QLabel, "aboutCredits")
     assert credits is not None
+    assert "Ksnip v0.5.0" in credits.text()
     assert "Notepad++ 8.9.9.1" in credits.text()
     assert "Kate/KTextEditor 26.12.0" in credits.text()
+    assert "https://github.com/wachin/ksnip/releases/tag/v0.5.0" in credits.text()
+    assert (
+        "https://github.com/notepad-plus-plus/notepad-plus-plus/"
+        "releases/tag/v8.9.9.1"
+    ) in credits.text()
+    assert "https://github.com/KDE/kate/releases/tag/v26.12.0" in credits.text()
+    assert credits.openExternalLinks()
     assert any("#0969da" in text for text in labels)

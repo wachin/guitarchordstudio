@@ -112,10 +112,10 @@ baseline rather than assertions that must never change.
 - ChordPages distinguishes real text edits from spell-checker rehighlighting,
   so loading a clean multi-page document no longer marks its tab dirty; stale
   sessions whose backup matches disk are normalized back to clean on restore.
-- The README and both About dialogs now credit Notepad++ for the adapted
-  session, file, tab-menu, recent-file and command-line ideas in Notepad++
-  v8.9.9.1, and Kate/KTextEditor v26.12.0 for the find/replace bar and Linux
-  metadata layout.
+- The README and both About dialogs now credit the Ksnip v0.5.0 PyQt6 port for
+  the tab context menu, Notepad++ v8.9.9.1 for session, file and additional
+  tab-menu ideas, and Kate/KTextEditor v26.12.0 for the find/replace bar and
+  Linux metadata layout.
 - ChordPages now uses Notepad++-style automatic session restore: the session
   manifest and dirty/untitled backups are restored on startup without a recovery
   dialog, while clean saved tabs reopen from disk.

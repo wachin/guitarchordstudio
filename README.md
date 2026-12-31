@@ -422,9 +422,19 @@ python -m pip install PyQt6 pytest
 python3 -m chordpages
 ```
 
+## Ksnip inspiration and credit
+
+Most tab context menu features in ChordPages and ChordFlow were adapted from
+the PyQt6 port of [Ksnip v0.5.0](https://github.com/wachin/ksnip/releases/tag/v0.5.0).
+The 13-action menu and its behavior — close, close others/all/left/right,
+save, save as, save all, rename, open containing folder, copy, copy path and
+delete — follow that Ksnip implementation and its tab-context-menu
+implementation guide (`AI_AGENT_GUIDE_tab_context_menu.md`).
+
 ## Notepad++ inspiration and credit
 
-ChordPages and ChordFlow borrow several user-facing ideas from
+ChordPages and ChordFlow borrow several session, file-workflow and additional
+tab-menu ideas from
 [Notepad++ v8.9.9.1](https://github.com/notepad-plus-plus/notepad-plus-plus/releases/tag/v8.9.9.1):
 
 - automatic document/session snapshots every 7 seconds;
@@ -434,9 +444,8 @@ ChordPages and ChordFlow borrow several user-facing ideas from
 - no recovery-confirmation dialog;
 - Reload from Disk and detection of files changed by other programs;
 - encoding and line-ending conversion, Save Encoding As and Save a Copy As;
-- tab context menus with close others/all/left/right, Close All Unchanged,
-  Save, Save As, Save All, Rename, Open Containing Folder, Copy Path, Delete
-  and Pin/Unpin Tab;
+- additional tab-menu improvements such as Pin/Unpin Tab and Close All
+  Unchanged;
 - configurable recent-file settings;
 - command-line options modeled on Notepad++'s `-nosession`, `-ro`, `-n` and
   `-c` flags: `--nosession`, `--readonly`, `--line` and `--column`.

@@ -45,8 +45,8 @@
     </message>
     <message>
       <location filename="../chordflow/ui/about_dialog.py" line="110" />
-      <source>Inspired by Notepad++ 8.9.9.1 (session, file workflows and tab menu) and Kate/KTextEditor 26.12.0 (find and replace bar). Full credits are in the project README.</source>
-      <translation>Inspirado por Notepad++ 8.9.9.1 (sesión, flujo de archivos y menú de pestañas) y Kate/KTextEditor 26.12.0 (barra de buscar y sustituir). Los créditos completos están en el README del proyecto.</translation>
+      <source>Several tab context menu features in this program are inspired by the PyQt6 port of &lt;a href="https://github.com/wachin/ksnip/releases/tag/v0.5.0" style="color:{link_color};"&gt;Ksnip v0.5.0&lt;/a&gt;. Session, file-workflow and other tab-menu improvements were inspired by &lt;a href="https://github.com/notepad-plus-plus/notepad-plus-plus/releases/tag/v8.9.9.1" style="color:{link_color};"&gt;Notepad++ 8.9.9.1&lt;/a&gt;. The find and replace bar was inspired by &lt;a href="https://github.com/KDE/kate/releases/tag/v26.12.0" style="color:{link_color};"&gt;Kate/KTextEditor 26.12.0&lt;/a&gt;. Full credits are in the project README.</source>
+      <translation>En este programa varias características del menú de las pestañas están inspiradas en el port a PyQt6 de &lt;a href="https://github.com/wachin/ksnip/releases/tag/v0.5.0" style="color:{link_color};"&gt;Ksnip v0.5.0&lt;/a&gt;. Las características de sesión, flujo de archivos y otras mejoras en el menú de pestañas han sido inspiradas por &lt;a href="https://github.com/notepad-plus-plus/notepad-plus-plus/releases/tag/v8.9.9.1" style="color:{link_color};"&gt;Notepad++ 8.9.9.1&lt;/a&gt;. La barra de búsqueda y sustitución está inspirada en la de &lt;a href="https://github.com/KDE/kate/releases/tag/v26.12.0" style="color:{link_color};"&gt;Kate/KTextEditor 26.12.0&lt;/a&gt;. Los créditos completos están en el README del proyecto.</translation>
     </message>
   </context>
   <context>

@@ -33,8 +33,8 @@ class AboutDialog(QDialog):
         self.setWindowTitle(
             self.tr("About {application_name}").format(application_name="ChordFlow")
         )
-        self.resize(720, 330)
-        self.setMinimumSize(600, 310)
+        self.resize(720, 380)
+        self.setMinimumSize(600, 350)
 
         icon_label = QLabel(self)
         icon_label.setObjectName("aboutIcon")
@@ -108,16 +108,28 @@ class AboutDialog(QDialog):
 
         credits = QLabel(
             self.tr(
-                "Inspired by Notepad++ 8.9.9.1 (session, file workflows and "
-                "tab menu) and Kate/KTextEditor 26.12.0 (find and replace "
-                "bar). Full credits are in the project README."
-            ),
+                "Several tab context menu features in this program are "
+                "inspired by the PyQt6 port of "
+                '<a href="https://github.com/wachin/ksnip/releases/tag/v0.5.0" '
+                'style="color:{link_color};">Ksnip v0.5.0</a>. '
+                "Session, file-workflow and other tab-menu improvements were "
+                "inspired by "
+                '<a href="https://github.com/notepad-plus-plus/notepad-plus-plus/'
+                'releases/tag/v8.9.9.1" style="color:{link_color};">'
+                "Notepad++ 8.9.9.1</a>. The find and replace bar was inspired "
+                "by "
+                '<a href="https://github.com/KDE/kate/releases/tag/v26.12.0" '
+                'style="color:{link_color};">Kate/KTextEditor 26.12.0</a>. '
+                "Full credits are in the project README."
+            ).format(link_color=link_color),
             text_panel,
         )
         credits.setObjectName("aboutCredits")
+        credits.setTextFormat(Qt.TextFormat.RichText)
+        credits.setOpenExternalLinks(True)
         credits.setWordWrap(True)
         credits.setTextInteractionFlags(
-            Qt.TextInteractionFlag.TextSelectableByMouse
+            Qt.TextInteractionFlag.TextBrowserInteraction
         )
 
         text_layout.addWidget(title)
