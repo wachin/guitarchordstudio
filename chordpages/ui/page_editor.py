@@ -5,8 +5,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from PyQt6.QtCore import QEvent, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QTextCursor, QTextDocument
+from PyQt6.QtGui import QAction, QColor, QFont, QKeySequence, QTextCursor, QTextDocument
 from PyQt6.QtWidgets import (
+    QApplication,
     QFrame,
     QGridLayout,
     QGraphicsDropShadowEffect,
@@ -33,6 +34,59 @@ MISSPELLING_COLOR_LIGHT = "#d02020"
 MISSPELLING_COLOR_DARK = "#ffd54f"
 
 
+class PlainTextCopyEdit(QTextEdit):
+    """Copy selected text without HTML so chord spacing survives paste."""
+
+    def keyPressEvent(self, event) -> None:  # noqa: ANN001 - Qt override
+        if event.matches(QKeySequence.StandardKey.Copy):
+            self.copy()
+            event.accept()
+            return
+        if event.matches(QKeySequence.StandardKey.Cut):
+            self.cut()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def createStandardContextMenu(self):
+        menu = super().createStandardContextMenu()
+        for object_name, callback in (
+            ("edit-copy", self.copy),
+            ("edit-cut", self.cut),
+        ):
+            action = next(
+                (item for item in menu.actions() if item.objectName() == object_name),
+                None,
+            )
+            if action is None:
+                continue
+            replacement = QAction(action.text(), menu)
+            replacement.setEnabled(action.isEnabled())
+            replacement.triggered.connect(callback)
+            menu.insertAction(action, replacement)
+            menu.removeAction(action)
+        return menu
+
+    def copy(self) -> None:  # noqa: ANN201 - Qt override
+        cursor = self.textCursor()
+        if not cursor.hasSelection():
+            return
+        text = cursor.selectedText().replace("\u2029", "\n").replace(
+            "\u2028", "\n"
+        )
+        clipboard = QApplication.clipboard()
+        clipboard.clear()
+        clipboard.setText(text)
+
+    def cut(self) -> None:
+        cursor = self.textCursor()
+        if not cursor.hasSelection():
+            return
+        self.copy()
+        cursor.removeSelectedText()
+        self.setTextCursor(cursor)
+
+
 class PageWidget(QFrame):
     """Visual page frame with a writable text area inside the margins."""
 
@@ -49,7 +103,7 @@ class PageWidget(QFrame):
         self._zoom = 1.0
         self._dark_mode = bool(dark_mode)
         self._base_font = QFont(editor_font or default_editor_font())
-        self.editor = QTextEdit(self)
+        self.editor = PlainTextCopyEdit(self)
         self.editor.setObjectName("pageTextEditor")
         self.editor.setFrameShape(QFrame.Shape.NoFrame)
         self.editor.setAcceptRichText(False)

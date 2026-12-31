@@ -145,3 +145,20 @@ def test_chordflow_context_close_left_and_right(qtbot, monkeypatch):
     window._tab_ctx_close_right()
     assert window.tab_widget.count() == 1
     assert window.tab_widget.widget(0) is target
+
+
+def test_chordflow_copy_publishes_only_plain_text(qtbot, monkeypatch):
+    window = _window(monkeypatch)
+    qtbot.addWidget(window)
+    widget = window.get_current_text_widget()
+    widget.setPlainText("C    G\nletra correcta")
+    cursor = widget.textCursor()
+    cursor.setPosition(0)
+    cursor.setPosition(6, cursor.MoveMode.KeepAnchor)
+    widget.setTextCursor(cursor)
+
+    widget.copy()
+
+    clipboard = QApplication.clipboard()
+    assert clipboard.text() == "C    G"
+    assert not clipboard.mimeData().hasHtml()

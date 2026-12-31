@@ -87,6 +87,55 @@ class CustomTextEdit(QTextEdit):
         super().__init__(parent)
         self.setAcceptDrops(False)
 
+    def keyPressEvent(self, event) -> None:  # noqa: ANN001 - Qt override
+        if event.matches(QKeySequence.StandardKey.Copy):
+            self.copy()
+            event.accept()
+            return
+        if event.matches(QKeySequence.StandardKey.Cut):
+            self.cut()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def createStandardContextMenu(self):
+        menu = super().createStandardContextMenu()
+        for object_name, callback in (
+            ("edit-copy", self.copy),
+            ("edit-cut", self.cut),
+        ):
+            action = next(
+                (item for item in menu.actions() if item.objectName() == object_name),
+                None,
+            )
+            if action is None:
+                continue
+            replacement = QAction(action.text(), menu)
+            replacement.setEnabled(action.isEnabled())
+            replacement.triggered.connect(callback)
+            menu.insertAction(action, replacement)
+            menu.removeAction(action)
+        return menu
+
+    def copy(self) -> None:
+        """Copy plain text so LibreOffice/WPS keep chord alignment."""
+        if not self.textCursor().hasSelection():
+            return
+        text = self.textCursor().selectedText().replace("\u2029", "\n").replace(
+            "\u2028", "\n"
+        )
+        clipboard = QApplication.clipboard()
+        clipboard.clear()
+        clipboard.setText(text)
+
+    def cut(self) -> None:
+        cursor = self.textCursor()
+        if not cursor.hasSelection():
+            return
+        self.copy()
+        cursor.removeSelectedText()
+        self.setTextCursor(cursor)
+
 
 class TextScrollerApp(QMainWindow):
     def show_about_dialog(self):

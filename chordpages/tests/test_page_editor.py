@@ -642,3 +642,19 @@ def test_ctrl_wheel_requests_zoom(qtbot):
     QApplication.sendEvent(editor.page.editor, event)
 
     assert requested == [1]
+
+
+def test_copy_publishes_only_plain_text_for_chord_alignment(qtbot):
+    page = PageWidget()
+    qtbot.addWidget(page)
+    page.set_text("C    G\nletra correcta")
+    cursor = page.editor.textCursor()
+    cursor.setPosition(0)
+    cursor.setPosition(6, QTextCursor.MoveMode.KeepAnchor)
+    page.editor.setTextCursor(cursor)
+
+    page.editor.copy()
+
+    clipboard = QApplication.clipboard()
+    assert clipboard.text() == "C    G"
+    assert not clipboard.mimeData().hasHtml()
