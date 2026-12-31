@@ -6,12 +6,13 @@ import math
 import os
 import re
 from pathlib import Path
-from PyQt6.QtCore import QLibraryInfo, QPoint, QRegularExpression, Qt, QTimer, QTranslator, QUrl
+from PyQt6.QtCore import QByteArray, QLibraryInfo, QPoint, QRegularExpression, Qt, QTimer, QTranslator, QUrl
 from PyQt6.QtGui import (
     QAction,
     QActionGroup,
     QColor,
     QDesktopServices,
+    QGuiApplication,
     QDragEnterEvent,
     QDropEvent,
     QFont,
@@ -171,7 +172,6 @@ class TextScrollerApp(QMainWindow):
 
         self.setWindowTitle("Lector y Editor de Letras con Acordes")
         self.setWindowIcon(app_icon())
-        self.setGeometry(100, 100, 800, 500)
 
         self.current_file = None
         self.is_scrolling = False
@@ -210,6 +210,7 @@ class TextScrollerApp(QMainWindow):
 
         self.replace_btn.clicked.connect(self.replace_one)
         self.replace_all_btn.clicked.connect(self.replace_all)
+        self._restore_window_geometry()
         if restore_session:
             self._restore_session()
         self.update_recent_files_menu()
@@ -625,6 +626,7 @@ class TextScrollerApp(QMainWindow):
 
     def closeEvent(self, event):
         self.save_session()
+        self._save_window_geometry()
         event.accept()
 
     def get_current_text_widget(self):
@@ -1224,6 +1226,65 @@ class TextScrollerApp(QMainWindow):
             self.add_to_recent_files(str(target))
         self.update_encoding_label(index)
         self.update_window_title()
+
+    DEFAULT_WINDOW_SIZE = (690, 583)
+
+    def _restore_window_geometry(self) -> None:
+        encoded = str(self.config.get("window_geometry") or "").strip()
+        restored = False
+        if encoded:
+            try:
+                raw = QByteArray.fromBase64(encoded.encode("ascii"))
+                restored = bool(raw) and self.restoreGeometry(raw)
+            except (TypeError, ValueError):
+                restored = False
+        if not restored:
+            width, height = self.DEFAULT_WINDOW_SIZE
+            self.resize(width, height)
+            self._center_on_available_screen()
+        self._ensure_window_on_screen()
+
+    def _save_window_geometry(self) -> None:
+        raw = self.saveGeometry()
+        self.config["window_geometry"] = bytes(
+            raw.toBase64().data()
+        ).decode("ascii")
+        self.save_config()
+
+    def _center_on_available_screen(self) -> None:
+        screen = QGuiApplication.primaryScreen()
+        if screen is None:
+            return
+        available = screen.availableGeometry()
+        self.move(
+            available.x() + max(0, (available.width() - self.width()) // 2),
+            available.y() + max(0, (available.height() - self.height()) // 2),
+        )
+
+    def _ensure_window_on_screen(self) -> None:
+        screen = QGuiApplication.primaryScreen()
+        if screen is None:
+            return
+        available = screen.availableGeometry()
+        frame = self.frameGeometry()
+        if frame.width() > available.width() or frame.height() > available.height():
+            self.resize(
+                min(self.width(), available.width()),
+                min(self.height(), available.height()),
+            )
+            frame = self.frameGeometry()
+        if frame.right() > available.right() or frame.left() < available.left():
+            self.move(
+                available.x()
+                + max(0, (available.width() - frame.width()) // 2),
+                self.y(),
+            )
+        if frame.bottom() > available.bottom() or frame.top() < available.top():
+            self.move(
+                self.x(),
+                available.y()
+                + max(0, (available.height() - frame.height()) // 2),
+            )
 
     @staticmethod
     def _disk_signature(path_value: str | Path | None):

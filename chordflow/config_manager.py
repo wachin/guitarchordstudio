@@ -20,6 +20,7 @@ DEFAULT_CONFIG: dict = {
     "theme": "system",
     "recent_file_limit": 10,
     "recent_show_full_path": False,
+    "window_geometry": "",
 }
 
 

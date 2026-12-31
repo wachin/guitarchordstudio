@@ -72,6 +72,7 @@ distributions.
 ## Features
 
 - Tabbed text editor with drag-and-drop support
+- Remembers window position/size; default window size matches the reference capture (690×583)
 - Automatic encoding and line-ending detection
 - Chord transposition by semitones (sharps/flats toggle)
 - Autoscroll with adjustable speed for hands-free rehearsals
