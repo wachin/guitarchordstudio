@@ -2400,14 +2400,6 @@ class TextScrollerApp(QMainWindow):
         self._refresh_search_icons()
         self._apply_spellcheck_theme()
         self.save_config()
-        labels = {
-            THEME_SYSTEM: "Sistema",
-            THEME_LIGHT: "Claro",
-            THEME_DARK: "Oscuro",
-        }
-        self.statusBar().showMessage(
-            f"Tema: {labels.get(self.theme, labels[THEME_SYSTEM])}"
-        )
 
     def _sync_theme_actions(self) -> None:
         for theme_code, action in getattr(self, "_theme_actions", {}).items():

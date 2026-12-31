@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from PyQt6.QtGui import QPalette
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QApplication, QStatusBar
 
 from chordflow.config_manager import DEFAULT_CONFIG
 from chordflow.theme import (
@@ -67,6 +67,7 @@ def test_window_exposes_theme_menu_and_saves_selection(qtbot, monkeypatch):
         assert window.theme == THEME_DARK
         assert window._theme_actions[THEME_DARK].isChecked()
         assert saved["theme"] == THEME_DARK
+        assert window.findChild(QStatusBar) is None
     finally:
         window.set_theme(THEME_SYSTEM)
         window.close()
