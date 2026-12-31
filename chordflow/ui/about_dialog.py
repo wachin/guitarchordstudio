@@ -108,9 +108,9 @@ class AboutDialog(QDialog):
 
         credits = QLabel(
             self.tr(
-                "Inspired by Notepad++ (session, file workflows and tab menu) "
-                "and Kate/KTextEditor (find and replace bar). Full credits are "
-                "in the project README."
+                "Inspired by Notepad++ 8.9.9.1 (session, file workflows and "
+                "tab menu) and Kate/KTextEditor 26.12.0 (find and replace "
+                "bar). Full credits are in the project README."
             ),
             text_panel,
         )

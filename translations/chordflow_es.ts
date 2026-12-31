@@ -45,8 +45,8 @@
     </message>
     <message>
       <location filename="../chordflow/ui/about_dialog.py" line="110" />
-      <source>Inspired by Notepad++ (session, file workflows and tab menu) and Kate/KTextEditor (find and replace bar). Full credits are in the project README.</source>
-      <translation>Inspirado por Notepad++ (sesión, flujo de archivos y menú de pestañas) y Kate/KTextEditor (barra de buscar y sustituir). Los créditos completos están en el README del proyecto.</translation>
+      <source>Inspired by Notepad++ 8.9.9.1 (session, file workflows and tab menu) and Kate/KTextEditor 26.12.0 (find and replace bar). Full credits are in the project README.</source>
+      <translation>Inspirado por Notepad++ 8.9.9.1 (sesión, flujo de archivos y menú de pestañas) y Kate/KTextEditor 26.12.0 (barra de buscar y sustituir). Los créditos completos están en el README del proyecto.</translation>
     </message>
   </context>
   <context>

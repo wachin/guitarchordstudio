@@ -30,8 +30,8 @@
     </message>
     <message>
       <location filename="../chordpages/ui/about_dialog.py" line="120" />
-      <source>Inspired by Notepad++ (session, file workflows and tab menu) and Kate/KTextEditor (find and replace bar). Full credits are in the project README.</source>
-      <translation>Inspired by Notepad++ (session, file workflows and tab menu) and Kate/KTextEditor (find and replace bar). Full credits are in the project README.</translation>
+      <source>Inspired by Notepad++ 8.9.9.1 (session, file workflows and tab menu) and Kate/KTextEditor 26.12.0 (find and replace bar). Full credits are in the project README.</source>
+      <translation>Inspired by Notepad++ 8.9.9.1 (session, file workflows and tab menu) and Kate/KTextEditor 26.12.0 (find and replace bar). Full credits are in the project README.</translation>
     </message>
   </context>
   <context>

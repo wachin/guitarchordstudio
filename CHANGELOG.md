@@ -26,8 +26,8 @@ All notable changes to GuitarChordStudio are documented in this file.
 - ChordPages now opens Find with `Ctrl+F` and Find and Replace with `Ctrl+R`;
   Reload from Disk moved to `Ctrl+Shift+R`.
 - Expanded third-party credits in the README and About dialogs for the
-  Notepad++-inspired session/file/tab/CLI features and the Kate/KTextEditor
-  search-bar and Linux metadata inspiration.
+  Notepad++ v8.9.9.1 session/file/tab/CLI features and the Kate v26.12.0 /
+  KTextEditor search-bar and Linux metadata inspiration.
 
 ## [0.2.0] - 2026-12-31
 

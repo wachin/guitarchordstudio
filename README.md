@@ -425,7 +425,7 @@ python3 -m chordpages
 ## Notepad++ inspiration and credit
 
 ChordPages and ChordFlow borrow several user-facing ideas from
-[Notepad++](https://notepad-plus-plus.org/):
+[Notepad++ v8.9.9.1](https://github.com/notepad-plus-plus/notepad-plus-plus/releases/tag/v8.9.9.1):
 
 - automatic document/session snapshots every 7 seconds;
 - restoration of modified saved tabs;
@@ -452,7 +452,8 @@ tree include `PowerEditor/src/ScintillaComponent/Buffer.cpp`,
 ## Kate / KTextEditor inspiration and credit
 
 The compact bottom Find/Replace bars in ChordFlow and ChordPages are modeled
-on the search and replace bars of KDE [Kate](https://kate-editor.org/) and its
+on the search and replace bars of KDE
+[Kate v26.12.0](https://github.com/KDE/kate/releases/tag/v26.12.0) and its
 KTextEditor framework. The Linux desktop metadata layout also follows Kate's
 `apps/kate/data/org.kde.kate.desktop` and `org.kde.kate.appdata.xml` as a
 packaging reference.
