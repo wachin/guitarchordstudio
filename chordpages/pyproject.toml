@@ -18,7 +18,7 @@ where = ["."]
 include = ["chordpages*"]
 
 [tool.setuptools.package-data]
-chordpages = ["assets/*.svg"]
+chordpages = ["assets/*.svg", "assets/toolbar/*.svg"]
 
 [tool.setuptools.data-files]
 "share/chordpages/translations" = ["../translations/*.qm"]

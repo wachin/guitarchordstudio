@@ -5,10 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from PyQt6.QtCore import QMarginsF, QPoint, QSize, QSizeF, Qt, QTimer
+from PyQt6.QtCore import QMarginsF, QPoint, QSize, QSizeF, Qt, QTimer, QUrl
 from PyQt6.QtGui import (
     QAction,
     QActionGroup,
+    QDesktopServices,
     QDragEnterEvent,
     QDropEvent,
     QFont,
@@ -24,6 +25,7 @@ from PyQt6.QtWidgets import (
     QDoubleSpinBox,
     QFileDialog,
     QFontComboBox,
+    QInputDialog,
     QLabel,
     QMainWindow,
     QMenu,
@@ -185,6 +187,7 @@ class MainWindow(QMainWindow):
         self.tabs.setMovable(True)
         self.tabs.currentChanged.connect(self._handle_current_tab_changed)
         self.tabs.tabCloseRequested.connect(self.close_tab)
+        self._context_tab_index = -1
         self.setAcceptDrops(True)
         self.add_document_tab()
         self._autosave_timer = QTimer(self)
@@ -196,8 +199,10 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(self._window_title())
 
         self._create_actions()
+        self._create_tab_context_actions()
         self._create_menus()
         self._create_toolbar()
+        self._create_tab_context_menu()
         self.encoding_label = QLabel(self)
         self.encoding_label.setObjectName("encodingLabel")
         self.statusBar().addPermanentWidget(self.encoding_label)
@@ -255,7 +260,39 @@ class MainWindow(QMainWindow):
         QTimer.singleShot(0, editor.center_page)
         return editor
 
-    def close_tab(self, index: int) -> None:
+    def close_tab(self, index: int) -> bool:
+        if index < 0 or index >= self.tabs.count():
+            return False
+        if not self._confirm_close_tab(index):
+            return False
+        return self._close_tab_now(index)
+
+    def _confirm_close_tab(self, index: int) -> bool:
+        editor = self.tabs.widget(index)
+        metadata = self._documents.get(editor)
+        if metadata is None or not metadata.modified:
+            return True
+        self.tabs.setCurrentIndex(index)
+        name = metadata.path.name if metadata.path else self.tr("Untitled")
+        reply = QMessageBox.question(
+            self,
+            self.tr("Unsaved changes"),
+            self.tr("Save changes to {name}?").format(name=name),
+            QMessageBox.StandardButton.Save
+            | QMessageBox.StandardButton.Discard
+            | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Save,
+        )
+        if reply == QMessageBox.StandardButton.Cancel:
+            return False
+        if reply == QMessageBox.StandardButton.Save:
+            self.save_document()
+            return not metadata.modified
+        return True
+
+    def _close_tab_now(self, index: int) -> bool:
+        if index < 0 or index >= self.tabs.count():
+            return False
         if self.tabs.count() <= 1:
             editor = self.editor
             metadata = self.current_document()
@@ -278,16 +315,17 @@ class MainWindow(QMainWindow):
             self._sync_page_view_actions()
             self._sync_font_controls()
             self._update_window_title()
-            return
+            return True
         editor = self.tabs.widget(index)
         if not isinstance(editor, PageEditor):
-            return
+            return False
         metadata = self._documents.pop(editor, None)
         if metadata is not None:
             self.autosave_manager.clear(metadata.path, metadata.autosave_draft_id)
         self.tabs.removeTab(index)
         editor.deleteLater()
         self._handle_current_tab_changed(self.tabs.currentIndex())
+        return True
 
     def _handle_current_tab_changed(self, _index: int) -> None:
         metadata = self.current_document()
@@ -383,6 +421,79 @@ class MainWindow(QMainWindow):
         )
         for path_text in path_texts:
             self.load_path(Path(path_text))
+
+    def rename_current(self) -> None:
+        """Rename the current document, including its file on disk if saved."""
+        metadata = self.current_document()
+        old_path = metadata.path
+        suggested = old_path.name if old_path else self.tr("Untitled.txt")
+        new_name, accepted = QInputDialog.getText(
+            self,
+            self.tr("Rename"),
+            self.tr("New name:"),
+            text=suggested,
+        )
+        if not accepted:
+            return
+        new_name = new_name.strip()
+        if not new_name:
+            return
+        if Path(new_name).name != new_name or new_name in (".", ".."):
+            QMessageBox.warning(
+                self,
+                self.tr("Rename"),
+                self.tr("Enter a file name without folders."),
+            )
+            return
+
+        if old_path is None:
+            target = Path(self._file_dialog_directory()) / new_name
+        else:
+            target = old_path.parent / new_name
+            if target == old_path:
+                return
+
+        if target.exists():
+            QMessageBox.warning(
+                self,
+                self.tr("Rename"),
+                self.tr("A file with that name already exists."),
+            )
+            return
+
+        if old_path is not None:
+            try:
+                old_path.rename(target)
+            except OSError as exc:
+                QMessageBox.critical(
+                    self,
+                    self.tr("Rename"),
+                    self.tr("Could not rename file: {error}").format(error=exc),
+                )
+                return
+            self.autosave_manager.clear(old_path, metadata.autosave_draft_id)
+            old_recent = old_path
+        else:
+            old_recent = None
+
+        metadata.path = target.resolve(strict=False)
+        metadata.autosave_draft_id = AutosaveManager.new_draft_id()
+        if old_recent is not None:
+            remaining = [
+                recent
+                for recent in self.settings.recent_files()
+                if recent != old_recent
+            ]
+            self.settings.set_recent_files([metadata.path, *remaining])
+        self.settings.remember_file(metadata.path)
+        self.settings.sync()
+        self.current_path = metadata.path
+        if old_path is None:
+            metadata.modified = True
+        self._refresh_tab_label(metadata.editor)
+        self._update_encoding_label()
+        self._update_window_title()
+        self._rebuild_recent_files_menu()
 
     def save_document(self) -> None:
         if self.current_path is None:
@@ -611,6 +722,7 @@ class MainWindow(QMainWindow):
         self.settings.sync()
         self._apply_current_theme()
         self._refresh_toolbar_icons()
+        self._refresh_tab_context_icons()
         self._sync_theme_actions()
         self.statusBar().showMessage(
             self.tr("Theme: {theme}").format(theme=self._theme_label(self.settings.theme()))
@@ -928,6 +1040,257 @@ class MainWindow(QMainWindow):
         )
 
         self._refresh_toolbar_icons()
+
+    def _create_tab_context_actions(self) -> None:
+        """Create the actions shown when right-clicking a document tab."""
+        self._ctx_close = QAction(self.tr("Close"), self)
+        self._ctx_close.setShortcut(QKeySequence.StandardKey.Close)
+        self._ctx_close.setShortcutContext(Qt.ShortcutContext.WindowShortcut)
+        self._ctx_close.triggered.connect(self._tab_ctx_close)
+        self.addAction(self._ctx_close)
+
+        self._ctx_close_others = QAction(self.tr("Close others"), self)
+        self._ctx_close_others.triggered.connect(self._tab_ctx_close_others)
+
+        self._ctx_close_all = QAction(self.tr("Close all"), self)
+        self._ctx_close_all.triggered.connect(self._tab_ctx_close_all)
+
+        self._ctx_close_left = QAction(self.tr("Close all to the left"), self)
+        self._ctx_close_left.triggered.connect(self._tab_ctx_close_left)
+
+        self._ctx_close_right = QAction(self.tr("Close all to the right"), self)
+        self._ctx_close_right.triggered.connect(self._tab_ctx_close_right)
+
+        self._ctx_save = QAction(self.tr("Save"), self)
+        self._ctx_save.triggered.connect(self._tab_ctx_save)
+
+        self._ctx_save_as = QAction(self.tr("Save as"), self)
+        self._ctx_save_as.triggered.connect(self._tab_ctx_save_as)
+
+        self._ctx_save_all = QAction(self.tr("Save all"), self)
+        self._ctx_save_all.triggered.connect(self.save_all_documents)
+
+        self._ctx_rename = QAction(self.tr("Rename"), self)
+        self._ctx_rename.triggered.connect(self._tab_ctx_rename)
+
+        self._ctx_open_dir = QAction(self.tr("Open directory"), self)
+        self._ctx_open_dir.triggered.connect(self._tab_ctx_open_dir)
+
+        self._ctx_copy = QAction(self.tr("Copy"), self)
+        self._ctx_copy.triggered.connect(self._tab_ctx_copy)
+
+        self._ctx_copy_path = QAction(self.tr("Copy path"), self)
+        self._ctx_copy_path.triggered.connect(self._tab_ctx_copy_path)
+
+        self._ctx_delete = QAction(self.tr("Delete"), self)
+        self._ctx_delete.triggered.connect(self._tab_ctx_delete)
+
+        self._tab_context_icon_actions = (
+            ("_ctx_close", "close-tab"),
+            ("_ctx_close_others", "close-others"),
+            ("_ctx_close_all", "close-all"),
+            ("_ctx_close_left", "close-left"),
+            ("_ctx_close_right", "close-right"),
+            ("_ctx_save", "save"),
+            ("_ctx_save_as", "save-as"),
+            ("_ctx_save_all", "save-all"),
+            ("_ctx_rename", "rename"),
+            ("_ctx_open_dir", "open-directory"),
+            ("_ctx_copy", "copy"),
+            ("_ctx_copy_path", "copy-path"),
+            ("_ctx_delete", "delete"),
+        )
+        self._refresh_tab_context_icons()
+
+    def _create_tab_context_menu(self) -> None:
+        self.tab_context_menu = QMenu(self)
+        for action in (
+            self._ctx_close,
+            self._ctx_close_others,
+            self._ctx_close_all,
+            self._ctx_close_left,
+            self._ctx_close_right,
+        ):
+            self.tab_context_menu.addAction(action)
+        self.tab_context_menu.addSeparator()
+        for action in (self._ctx_save, self._ctx_save_as, self._ctx_save_all):
+            self.tab_context_menu.addAction(action)
+        self.tab_context_menu.addSeparator()
+        for action in (
+            self._ctx_rename,
+            self._ctx_open_dir,
+            self._ctx_copy,
+            self._ctx_copy_path,
+            self._ctx_delete,
+        ):
+            self.tab_context_menu.addAction(action)
+
+        tab_bar = self.tabs.tabBar()
+        tab_bar.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        tab_bar.customContextMenuRequested.connect(self._show_tab_context_menu)
+
+    def _refresh_tab_context_icons(self) -> None:
+        dark = self._is_dark_theme()
+        for attribute, icon_name in getattr(self, "_tab_context_icon_actions", ()):
+            action = getattr(self, attribute, None)
+            if isinstance(action, QAction):
+                action.setIcon(toolbar_icon(icon_name, dark=dark))
+
+    def _show_tab_context_menu(self, position: QPoint) -> None:
+        tab_bar = self.tabs.tabBar()
+        index = tab_bar.tabAt(position)
+        if index < 0:
+            return
+        self._context_tab_index = index
+        self._update_tab_context_actions(index)
+        self.tab_context_menu.popup(tab_bar.mapToGlobal(position))
+
+    def _update_tab_context_actions(self, index: int) -> None:
+        editor = self.tabs.widget(index)
+        metadata = self._documents.get(editor)
+        has_doc = metadata is not None
+        has_path = has_doc and metadata.path is not None
+        count = self.tabs.count()
+
+        self._ctx_close.setEnabled(count > 0)
+        self._ctx_close_others.setEnabled(count > 1)
+        self._ctx_close_all.setEnabled(count > 0)
+        self._ctx_close_left.setEnabled(index > 0)
+        self._ctx_close_right.setEnabled(index < count - 1)
+        self._ctx_save.setEnabled(has_doc)
+        self._ctx_save_as.setEnabled(has_doc)
+        self._ctx_save_all.setEnabled(count > 0)
+        self._ctx_rename.setEnabled(has_doc)
+        self._ctx_open_dir.setEnabled(has_path)
+        self._ctx_copy.setEnabled(has_doc)
+        self._ctx_copy_path.setEnabled(has_path)
+        self._ctx_delete.setEnabled(has_path)
+
+    def _current_context_metadata(self) -> DocumentTab | None:
+        if self._context_tab_index < 0:
+            return None
+        editor = self.tabs.widget(self._context_tab_index)
+        return self._documents.get(editor)
+
+    def _tab_ctx_close(self) -> None:
+        if self._context_tab_index >= 0:
+            self.close_tab(self._context_tab_index)
+
+    def _tab_ctx_close_others(self) -> None:
+        index = self._context_tab_index
+        target = self.tabs.widget(index)
+        if target is None:
+            return
+        for candidate in range(self.tabs.count() - 1, -1, -1):
+            if self.tabs.widget(candidate) is target:
+                continue
+            if not self.close_tab(candidate):
+                break
+        if self.tabs.indexOf(target) >= 0:
+            self.tabs.setCurrentWidget(target)
+
+    def _tab_ctx_close_all(self) -> None:
+        while self.tabs.count() > 1:
+            if not self.close_tab(self.tabs.count() - 1):
+                return
+        if self.tabs.count():
+            self.close_tab(0)
+
+    def _tab_ctx_close_left(self) -> None:
+        index = self._context_tab_index
+        if index < 0:
+            return
+        for candidate in range(index - 1, -1, -1):
+            if not self.close_tab(candidate):
+                break
+
+    def _tab_ctx_close_right(self) -> None:
+        index = self._context_tab_index
+        if index < 0:
+            return
+        while self.tabs.count() > index + 1:
+            if not self.close_tab(index + 1):
+                break
+
+    def _tab_ctx_save(self) -> None:
+        if self._context_tab_index >= 0:
+            self.tabs.setCurrentIndex(self._context_tab_index)
+            self.save_document()
+
+    def _tab_ctx_save_as(self) -> None:
+        if self._context_tab_index >= 0:
+            self.tabs.setCurrentIndex(self._context_tab_index)
+            self.save_document_as()
+
+    def _tab_ctx_rename(self) -> None:
+        if self._context_tab_index >= 0:
+            self.tabs.setCurrentIndex(self._context_tab_index)
+            self.rename_current()
+
+    def _tab_ctx_open_dir(self) -> None:
+        if self._context_tab_index < 0:
+            return
+        self.tabs.setCurrentIndex(self._context_tab_index)
+        metadata = self._current_context_metadata()
+        if metadata is None or metadata.path is None:
+            return
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(metadata.path.parent)))
+
+    def _tab_ctx_copy(self) -> None:
+        if self._context_tab_index < 0:
+            return
+        editor = self.tabs.widget(self._context_tab_index)
+        if isinstance(editor, PageEditor):
+            QApplication.clipboard().setText(editor.text())
+
+    def _tab_ctx_copy_path(self) -> None:
+        metadata = self._current_context_metadata()
+        if metadata is not None and metadata.path is not None:
+            QApplication.clipboard().setText(str(metadata.path))
+
+    def _tab_ctx_delete(self) -> None:
+        metadata = self._current_context_metadata()
+        if metadata is None or metadata.path is None:
+            return
+        path = metadata.path
+        reply = QMessageBox.question(
+            self,
+            self.tr("Delete"),
+            self.tr("Delete {path}?").format(path=path),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            path.unlink(missing_ok=True)
+        except OSError as exc:
+            QMessageBox.critical(
+                self,
+                self.tr("Delete"),
+                self.tr("Could not delete file: {error}").format(error=exc),
+            )
+            return
+        self.settings.set_recent_files(
+            recent for recent in self.settings.recent_files() if recent != path
+        )
+        self.settings.sync()
+        self._rebuild_recent_files_menu()
+        if self.tabs.indexOf(metadata.editor) >= 0:
+            self._close_tab_now(self.tabs.indexOf(metadata.editor))
+
+    def save_all_documents(self) -> None:
+        """Save every modified document, keeping the active tab stable."""
+        current = self.tabs.currentIndex()
+        for index in range(self.tabs.count()):
+            self.tabs.setCurrentIndex(index)
+            metadata = self.current_document()
+            if not metadata.modified:
+                continue
+            self.save_document()
+            if metadata.modified:
+                break
+        self.tabs.setCurrentIndex(current)
 
     def _create_menus(self) -> None:
         self.file_menu = self.menuBar().addMenu(self.tr("File"))
