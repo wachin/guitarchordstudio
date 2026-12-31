@@ -10,6 +10,8 @@ All notable changes to GuitarChordStudio are documented in this file.
   ChordFlow. It searches across pages, supports match case and regular
   expressions, wraps navigation, highlights matches, and includes Replace and
   Replace All with translated labels.
+- ChordFlow tabs now show an asterisk when the document has unsaved changes,
+  matching the ChordPages marker.
 
 ### Changed
 

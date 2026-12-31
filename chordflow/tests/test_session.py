@@ -55,9 +55,10 @@ def test_chordflow_session_restores_clean_and_dirty_tabs(qtbot, monkeypatch, tmp
         by_path[restored.opened_files[index]] = (
             widget.toPlainText(),
             widget.document().isModified(),
+            restored.tab_widget.tabText(index),
         )
-    assert by_path[str(clean)] == ("clean", False)
-    assert by_path[str(dirty)] == ("unsaved", True)
+    assert by_path[str(clean)] == ("clean", False, "clean.txt")
+    assert by_path[str(dirty)] == ("unsaved", True, "*dirty.txt")
 
 
 def test_chordflow_reloads_externally_changed_file(qtbot, monkeypatch, tmp_path):

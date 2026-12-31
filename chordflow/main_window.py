@@ -766,6 +766,11 @@ class TextScrollerApp(QMainWindow):
 
         tab_name = file_name if file_name else "Nuevo archivo"
         index = self.tab_widget.addTab(text_widget, tab_name)
+        text_widget.document().modificationChanged.connect(
+            lambda _modified, widget=text_widget: self._refresh_tab_modified_marker(
+                widget
+            )
+        )
 
         if self._linguistic_service is not None:
             self._decorators[index] = decorator
@@ -1338,7 +1343,23 @@ class TextScrollerApp(QMainWindow):
     def _set_tab_label(self, index: int, name: str) -> None:
         widget = self.tab_widget.widget(index)
         prefix = "📌 " if widget in getattr(self, "_pinned_widgets", set()) else ""
-        self.tab_widget.setTabText(index, prefix + name)
+        modified = (
+            "*"
+            if isinstance(widget, CustomTextEdit)
+            and widget.document().isModified()
+            else ""
+        )
+        self.tab_widget.setTabText(index, modified + prefix + name)
+
+    def _refresh_tab_modified_marker(self, widget) -> None:
+        index = self.tab_widget.indexOf(widget)
+        if index < 0:
+            return
+        path = self.opened_files.get(index)
+        name = os.path.basename(path) if path else "Nuevo archivo"
+        self._set_tab_label(index, name)
+        if widget is self.get_current_text_widget():
+            self.update_window_title()
 
     def _tab_ctx_toggle_pin(self) -> None:
         if self._context_tab_index < 0:
@@ -1767,10 +1788,9 @@ class TextScrollerApp(QMainWindow):
                     self._pinned_widgets.add(widget)
                 if path is not None and path.is_file():
                     self._remember_disk_signature(str(path))
-                self.tab_widget.setTabText(
+                self._set_tab_label(
                     index,
-                    ("📌 " if entry.pinned else "")
-                    + (path.name if path is not None else "Nuevo archivo"),
+                    path.name if path is not None else "Nuevo archivo",
                 )
                 restored[entry_index] = widget
             if restored:
