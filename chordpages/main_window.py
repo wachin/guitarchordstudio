@@ -178,11 +178,7 @@ class MainWindow(QMainWindow):
         self._documents: dict[PageEditor, DocumentTab] = {}
         self.tabs = QTabWidget()
         self.tabs.setObjectName("documentTabs")
-        self.tabs.setStyleSheet(
-            "QTabBar::tab { padding: 0px 8px; min-height: 14px; max-height: 18px; } "
-            "QTabBar::close-button { width: 12px; height: 12px; }"
-        )
-        self.tabs.tabBar().setMaximumHeight(20)
+        self._apply_tab_style()
         self.tabs.setTabsClosable(True)
         self.tabs.setMovable(True)
         self.tabs.currentChanged.connect(self._handle_current_tab_changed)
@@ -1675,6 +1671,48 @@ class MainWindow(QMainWindow):
             self.font_family_combo.blockSignals(font_signals_blocked)
             self.font_size_spin.blockSignals(size_signals_blocked)
 
+    def _apply_tab_style(self) -> None:
+        """Give the active tab a distinct color and an accent underline."""
+        if not hasattr(self, "tabs"):
+            return
+        if self._is_dark_theme():
+            inactive_background = "#181a1b"
+            inactive_text = "#f1f3f4"
+            active_background = "#2b2d31"
+            active_text = "#ffffff"
+            border = "#3c4043"
+            accent = "#3d8bfd"
+        else:
+            inactive_background = "#e9edf2"
+            inactive_text = "#1f2328"
+            active_background = "#ffffff"
+            active_text = "#1769d1"
+            border = "#c9d1d9"
+            accent = "#1769d1"
+        self.tabs.setStyleSheet(
+            f"""
+            QTabBar::tab {{
+                background-color: {inactive_background};
+                color: {inactive_text};
+                padding: 1px 9px;
+                min-height: 14px;
+                max-height: 18px;
+                border: 1px solid {border};
+                border-bottom: 2px solid transparent;
+            }}
+            QTabBar::tab:selected {{
+                background-color: {active_background};
+                color: {active_text};
+                border-bottom: 2px solid {accent};
+            }}
+            QTabBar::close-button {{
+                width: 14px;
+                height: 14px;
+            }}
+            """
+        )
+        self.tabs.tabBar().setMaximumHeight(26)
+
     def _update_encoding_label(self) -> None:
         """Show the current document's encoding and line-ending style."""
         if not hasattr(self, "encoding_label"):
@@ -1802,6 +1840,7 @@ class MainWindow(QMainWindow):
         if isinstance(app, QApplication):
             apply_theme(app, self.settings.theme())
         dark_mode = self._is_dark_theme()
+        self._apply_tab_style()
         for editor in getattr(self, "_documents", {}):
             editor.set_dark_mode(dark_mode)
 
