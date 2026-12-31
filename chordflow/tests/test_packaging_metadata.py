@@ -146,6 +146,51 @@ def test_python_package_installs_both_applications():
         assert package in depends
 
 
+def test_ksnip_reference_guide_stays_out_of_packages():
+    guide = (
+        ROOT
+        / "docs"
+        / "reference"
+        / "ksnip"
+        / "AI_AGENT_GUIDE_tab_context_menu.md"
+    )
+    assert guide.is_file()
+
+    install_sources = {
+        line.split()[0]
+        for line in (ROOT / "debian" / "chordflow.install")
+        .read_text(encoding="utf-8")
+        .splitlines()
+        if line.strip() and not line.startswith("#")
+    }
+    assert not any(source.startswith("docs/") for source in install_sources)
+
+    debian_docs = {
+        line.strip()
+        for line in (ROOT / "debian" / "docs")
+        .read_text(encoding="utf-8")
+        .splitlines()
+        if line.strip() and not line.startswith("#")
+    }
+    assert not any(path.startswith("docs/") for path in debian_docs)
+
+    with (ROOT / "pyproject.toml").open("rb") as handle:
+        data = tomllib.load(handle)
+    setuptools = data["tool"]["setuptools"]
+    assert all(
+        not pattern.startswith("docs/")
+        for patterns in setuptools["package-data"].values()
+        for pattern in patterns
+    )
+    assert all(
+        not destination.startswith("docs/")
+        for destination in setuptools["data-files"]
+    )
+
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert str(guide.relative_to(ROOT)) in readme
+
+
 @pytest.mark.skipif(
     shutil.which("desktop-file-validate") is None,
     reason="desktop-file-validate is not installed",

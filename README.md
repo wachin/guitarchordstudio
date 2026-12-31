@@ -428,8 +428,10 @@ Most tab context menu features in ChordPages and ChordFlow were adapted from
 the PyQt6 port of [Ksnip v0.5.0](https://github.com/wachin/ksnip/releases/tag/v0.5.0).
 The 13-action menu and its behavior — close, close others/all/left/right,
 save, save as, save all, rename, open containing folder, copy, copy path and
-delete — follow that Ksnip implementation and its tab-context-menu
-implementation guide (`AI_AGENT_GUIDE_tab_context_menu.md`).
+delete — follow that Ksnip implementation and its [tab-context-menu
+implementation guide](https://github.com/wachin/guitarchordstudio/blob/main/docs/reference/ksnip/AI_AGENT_GUIDE_tab_context_menu.md).
+The guide is kept in the repository for consultation and is not included in the
+packaged applications.
 
 ## Notepad++ inspiration and credit
 

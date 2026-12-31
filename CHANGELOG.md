@@ -29,6 +29,8 @@ All notable changes to GuitarChordStudio are documented in this file.
   Ksnip v0.5.0 PyQt6 tab context menu, the Notepad++ v8.9.9.1
   session/file/tab/CLI features, and the Kate v26.12.0 / KTextEditor
   search-bar and Linux metadata inspiration.
+- Added the Ksnip tab-context-menu guide under `docs/reference/ksnip/` as
+  repository-only reference documentation, excluded from application packages.
 
 ## [0.2.0] - 2026-12-31
 
