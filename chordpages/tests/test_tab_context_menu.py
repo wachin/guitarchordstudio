@@ -43,6 +43,8 @@ def test_tab_context_menu_exposes_all_actions(qtbot, tmp_path):
         "Copy",
         "Copy path",
         "Delete",
+        "Pin tab",
+        "Close all unchanged",
     ]
     assert window._ctx_close.shortcut().toString() == QKeySequence(
         QKeySequence.StandardKey.Close

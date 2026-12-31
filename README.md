@@ -80,7 +80,13 @@ distributions.
 - Spell-checking with red underline via system Hunspell dictionaries
 - Customizable monospaced font
 - Save with encoding selection (UTF-8, UTF-16, ANSI, ISO-8859-1, etc.)
-- Recent files list with timestamps
+- Recent files list with timestamps, configurable limit and full-path option
+- Automatic session restore for clean, modified and untitled tabs
+- Reload from disk and detection of files changed by other programs
+- Encoding and line-ending conversion
+- Save a Copy As without changing the current file
+- Pinned tabs and close-all-unchanged actions
+- Command-line options for opening files, read-only mode and cursor position
 - Undo/redo support
 
 ## Installing Dependencies
@@ -362,6 +368,10 @@ with configurable margins and a multi-page view.
 - Preferences dialog with live language selection
 - Automatic session restore for open saved, modified, and untitled tabs
 - Periodic session backups while editing
+- Reload from disk and detection of files changed by other programs
+- Save Encoding As, encoding/line-ending conversion and Save a Copy As
+- Pinned tabs and close-all-unchanged actions
+- Configurable recent-file history and command-line options
 - Automatic backups before overwriting documents
 - Version snapshots for restorable `.mchord` history
 - Spanish and English translations via Qt Linguist
@@ -399,6 +409,45 @@ python -m pip install PyQt6 pytest
 ```bash
 python3 -m chordpages
 ```
+
+## Notepad++ inspiration and credit
+
+ChordPages and ChordFlow borrow several user-facing ideas from
+[Notepad++](https://notepad-plus-plus.org/), especially its automatic session
+and file-change behavior:
+
+- automatic document backups every 7 seconds;
+- restoration of modified saved tabs;
+- restoration of untitled tabs;
+- reopening of clean saved files;
+- no recovery-confirmation dialog;
+- Reload from Disk and detection of files changed by other programs;
+- encoding/line-ending conversion, pinned tabs, recent-file settings and
+  Save a Copy As.
+
+The implementation is an independent PyQt6 adaptation; Notepad++ is GPLv3 and
+its source was used as behavioral reference only. The backup/session algorithm
+is documented in `PowerEditor/src/ScintillaComponent/Buffer.cpp`, and the
+restore path in `PowerEditor/src/NppIO.cpp` in the Notepad++ source tree.
+
+## Command-line options
+
+Both applications accept the same basic options:
+
+```bash
+python3 -m chordflow [--nosession] [--readonly] [--line N] [--column N] [files...]
+python3 -m chordpages [--nosession] [--readonly] [--line N] [--column N] [files...]
+```
+
+- `--nosession` starts without restoring and without saving the automatic session.
+- `--readonly` opens the supplied documents in read-only mode.
+- `--line` and `--column` place the cursor at the requested position in the first document.
+- Positional arguments are document paths to open at startup.
+- `--help` and `--version` are provided by Qt.
+
+These options work on Linux, Windows and macOS because they are parsed with
+`QCommandLineParser`. The same session, reload, external-change, encoding,
+pinned-tab and Save a Copy features are available in both applications.
 
 ## Running the Tests
 

@@ -46,142 +46,173 @@
   <context>
     <name>TextScrollerApp</name>
     <message>
-      <location filename="../chordflow/main_window.py" line="489" />
+      <location filename="../chordflow/main_window.py" line="585" />
       <source>Close document</source>
       <translation>Cerrar documento</translation>
     </message>
     <message>
-      <location filename="../chordflow/main_window.py" line="490" />
+      <location filename="../chordflow/main_window.py" line="586" />
       <source>The document "{name}" has been modified. Save the changes or discard them?</source>
       <translation>El documento "{name}" ha sido modificado. ¿Desea guardar los cambios o descartarlos?</translation>
     </message>
     <message>
-      <location filename="../chordflow/main_window.py" line="742" />
+      <location filename="../chordflow/main_window.py" line="871" />
       <source>Close</source>
       <translation>Cerrar</translation>
     </message>
     <message>
-      <location filename="../chordflow/main_window.py" line="747" />
+      <location filename="../chordflow/main_window.py" line="876" />
       <source>Close others</source>
       <translation>Cerrar otras</translation>
     </message>
     <message>
-      <location filename="../chordflow/main_window.py" line="749" />
+      <location filename="../chordflow/main_window.py" line="878" />
       <source>Close all</source>
       <translation>Cerrar todas</translation>
     </message>
     <message>
-      <location filename="../chordflow/main_window.py" line="751" />
+      <location filename="../chordflow/main_window.py" line="880" />
       <source>Close all to the left</source>
       <translation>Cerrar todas a la izquierda</translation>
     </message>
     <message>
-      <location filename="../chordflow/main_window.py" line="753" />
+      <location filename="../chordflow/main_window.py" line="882" />
       <source>Close all to the right</source>
       <translation>Cerrar todas a la derecha</translation>
     </message>
     <message>
-      <location filename="../chordflow/main_window.py" line="755" />
+      <location filename="../chordflow/main_window.py" line="884" />
       <source>Save</source>
       <translation>Guardar</translation>
     </message>
     <message>
-      <location filename="../chordflow/main_window.py" line="757" />
+      <location filename="../chordflow/main_window.py" line="886" />
       <source>Save as</source>
       <translation>Guardar como</translation>
     </message>
     <message>
-      <location filename="../chordflow/main_window.py" line="759" />
+      <location filename="../chordflow/main_window.py" line="888" />
       <source>Save all</source>
       <translation>Guardar todo</translation>
     </message>
     <message>
-      <location filename="../chordflow/main_window.py" line="1022" />
-      <location filename="../chordflow/main_window.py" line="1012" />
-      <location filename="../chordflow/main_window.py" line="996" />
-      <location filename="../chordflow/main_window.py" line="984" />
-      <location filename="../chordflow/main_window.py" line="761" />
+      <location filename="../chordflow/main_window.py" line="1207" />
+      <location filename="../chordflow/main_window.py" line="1197" />
+      <location filename="../chordflow/main_window.py" line="1181" />
+      <location filename="../chordflow/main_window.py" line="1169" />
+      <location filename="../chordflow/main_window.py" line="890" />
       <source>Rename</source>
       <translation>Cambiar nombre</translation>
     </message>
     <message>
-      <location filename="../chordflow/main_window.py" line="763" />
+      <location filename="../chordflow/main_window.py" line="892" />
       <source>Open directory</source>
       <translation>Abrir carpeta</translation>
     </message>
     <message>
-      <location filename="../chordflow/main_window.py" line="765" />
+      <location filename="../chordflow/main_window.py" line="894" />
       <source>Copy</source>
       <translation>Copiar</translation>
     </message>
     <message>
-      <location filename="../chordflow/main_window.py" line="767" />
+      <location filename="../chordflow/main_window.py" line="896" />
       <source>Copy path</source>
       <translation>Copiar ruta</translation>
     </message>
     <message>
-      <location filename="../chordflow/main_window.py" line="944" />
-      <location filename="../chordflow/main_window.py" line="932" />
-      <location filename="../chordflow/main_window.py" line="769" />
+      <location filename="../chordflow/main_window.py" line="1129" />
+      <location filename="../chordflow/main_window.py" line="1117" />
+      <location filename="../chordflow/main_window.py" line="898" />
       <source>Delete</source>
       <translation>Eliminar</translation>
     </message>
     <message>
-      <location filename="../chordflow/main_window.py" line="933" />
+      <location filename="../chordflow/main_window.py" line="993" />
+      <location filename="../chordflow/main_window.py" line="900" />
+      <source>Pin tab</source>
+      <translation>Fijar pestaña</translation>
+    </message>
+    <message>
+      <location filename="../chordflow/main_window.py" line="903" />
+      <source>Close all unchanged</source>
+      <translation>Cerrar todas sin cambios</translation>
+    </message>
+    <message>
+      <location filename="../chordflow/main_window.py" line="993" />
+      <source>Unpin tab</source>
+      <translation>Desfijar pestaña</translation>
+    </message>
+    <message>
+      <location filename="../chordflow/main_window.py" line="1118" />
       <source>Delete {path}?</source>
       <translation>¿Eliminar {path}?</translation>
     </message>
     <message>
-      <location filename="../chordflow/main_window.py" line="945" />
+      <location filename="../chordflow/main_window.py" line="1130" />
       <source>Could not delete file: {error}</source>
       <translation>No se pudo eliminar el archivo: {error}</translation>
     </message>
     <message>
-      <location filename="../chordflow/main_window.py" line="981" />
+      <location filename="../chordflow/main_window.py" line="1166" />
       <source>New file.txt</source>
       <translation>Nuevo archivo.txt</translation>
     </message>
     <message>
-      <location filename="../chordflow/main_window.py" line="985" />
+      <location filename="../chordflow/main_window.py" line="1170" />
       <source>New name:</source>
       <translation>Nuevo nombre:</translation>
     </message>
     <message>
-      <location filename="../chordflow/main_window.py" line="997" />
+      <location filename="../chordflow/main_window.py" line="1182" />
       <source>Enter a file name without folders.</source>
       <translation>Escribe un nombre de archivo sin carpetas.</translation>
     </message>
     <message>
-      <location filename="../chordflow/main_window.py" line="1013" />
+      <location filename="../chordflow/main_window.py" line="1198" />
       <source>A file with that name already exists.</source>
       <translation>Ya existe un archivo con ese nombre.</translation>
     </message>
     <message>
-      <location filename="../chordflow/main_window.py" line="1023" />
+      <location filename="../chordflow/main_window.py" line="1208" />
       <source>Could not rename file: {error}</source>
       <translation>No se pudo cambiar el nombre del archivo: {error}</translation>
     </message>
     <message>
-      <location filename="../chordflow/main_window.py" line="1429" />
-      <location filename="../chordflow/main_window.py" line="1405" />
-      <location filename="../chordflow/main_window.py" line="1383" />
-      <location filename="../chordflow/main_window.py" line="1360" />
-      <location filename="../chordflow/main_window.py" line="1343" />
-      <location filename="../chordflow/main_window.py" line="1322" />
+      <location filename="../chordflow/main_window.py" line="1297" />
+      <source>Could not save session: {error}</source>
+      <translation>No se pudo guardar la sesión: {error}</translation>
+    </message>
+    <message>
+      <location filename="../chordflow/main_window.py" line="1324" />
+      <source>File changed on disk</source>
+      <translation>Archivo modificado en disco</translation>
+    </message>
+    <message>
+      <location filename="../chordflow/main_window.py" line="1325" />
+      <source>"{name}" was modified by another program. Reload the external version?</source>
+      <translation>"{name}" fue modificado por otro programa. ¿Recargar la versión externa?</translation>
+    </message>
+    <message>
+      <location filename="../chordflow/main_window.py" line="1945" />
+      <location filename="../chordflow/main_window.py" line="1921" />
+      <location filename="../chordflow/main_window.py" line="1896" />
+      <location filename="../chordflow/main_window.py" line="1878" />
+      <location filename="../chordflow/main_window.py" line="1859" />
+      <location filename="../chordflow/main_window.py" line="1843" />
       <source>Error</source>
       <translation>Error</translation>
     </message>
     <message>
-      <location filename="../chordflow/main_window.py" line="1406" />
-      <location filename="../chordflow/main_window.py" line="1361" />
-      <location filename="../chordflow/main_window.py" line="1323" />
+      <location filename="../chordflow/main_window.py" line="1922" />
+      <location filename="../chordflow/main_window.py" line="1879" />
+      <location filename="../chordflow/main_window.py" line="1844" />
       <source>There is no active tab to save.</source>
       <translation>No hay ninguna pestaña activa para guardar.</translation>
     </message>
     <message>
-      <location filename="../chordflow/main_window.py" line="1430" />
-      <location filename="../chordflow/main_window.py" line="1384" />
-      <location filename="../chordflow/main_window.py" line="1344" />
+      <location filename="../chordflow/main_window.py" line="1946" />
+      <location filename="../chordflow/main_window.py" line="1897" />
+      <location filename="../chordflow/main_window.py" line="1860" />
       <source>Could not save the file: {error}</source>
       <translation>No se pudo guardar el archivo: {error}</translation>
     </message>

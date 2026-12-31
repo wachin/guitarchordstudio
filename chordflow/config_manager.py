@@ -18,6 +18,8 @@ DEFAULT_CONFIG: dict = {
     "last_opened_path": "",
     "use_sharps": True,
     "theme": "system",
+    "recent_file_limit": 10,
+    "recent_show_full_path": False,
 }
 
 

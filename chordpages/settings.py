@@ -68,6 +68,8 @@ class SettingsManager:
     MAIN_WINDOW_SIZE_KEY = "mainWindow/size"
     LAST_DIRECTORY_KEY = "files/lastDirectory"
     RECENT_FILES_KEY = "files/recent"
+    RECENT_LIMIT_KEY = "files/recentLimit"
+    RECENT_SHOW_FULL_PATH_KEY = "files/recentShowFullPath"
     LANGUAGE_KEY = "i18n/language"
     THEME_KEY = "ui/theme"
     ICON_SIZE_KEY = "ui/iconSize"
@@ -173,9 +175,11 @@ class SettingsManager:
     def set_recent_files(
         self,
         paths: Iterable[str | Path],
-        limit: int = DEFAULT_RECENT_FILE_LIMIT,
+        limit: int | None = None,
     ) -> None:
         """Replace the recent document list, preserving order and removing duplicates."""
+        if limit is None:
+            limit = self.recent_file_limit()
         normalized_paths: list[str] = []
         seen: set[str] = set()
         for path in paths:
@@ -189,12 +193,30 @@ class SettingsManager:
 
         self._settings.setValue(self.RECENT_FILES_KEY, normalized_paths)
 
+    def recent_file_limit(self) -> int:
+        value = _positive_int(self._settings.value(self.RECENT_LIMIT_KEY), DEFAULT_RECENT_FILE_LIMIT)
+        return max(1, min(50, value))
+
+    def set_recent_file_limit(self, limit: int) -> None:
+        self._settings.setValue(self.RECENT_LIMIT_KEY, max(1, min(50, int(limit))))
+
+    def recent_show_full_path(self) -> bool:
+        value = self._settings.value(self.RECENT_SHOW_FULL_PATH_KEY, False)
+        if isinstance(value, str):
+            return value.strip().lower() in {"1", "true", "yes"}
+        return bool(value)
+
+    def set_recent_show_full_path(self, enabled: bool) -> None:
+        self._settings.setValue(self.RECENT_SHOW_FULL_PATH_KEY, bool(enabled))
+
     def remember_file(
         self,
         path: str | Path,
-        limit: int = DEFAULT_RECENT_FILE_LIMIT,
+        limit: int | None = None,
     ) -> None:
         """Record a successfully opened or saved document path."""
+        if limit is None:
+            limit = self.recent_file_limit()
         path_text = _normalized_path(path)
         older_paths = [
             recent_path

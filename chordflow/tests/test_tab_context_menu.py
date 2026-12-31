@@ -47,6 +47,8 @@ def test_chordflow_tab_context_menu_has_all_actions(qtbot, monkeypatch):
         "Copy",
         "Copy path",
         "Delete",
+        "Pin tab",
+        "Close all unchanged",
     )
     labels = [
         action.text()

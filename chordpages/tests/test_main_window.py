@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from PyQt6.QtCore import QByteArray, QSize
 from PyQt6.QtGui import QTextCursor
-from PyQt6.QtWidgets import QApplication, QDoubleSpinBox, QFontComboBox, QLabel
+from PyQt6.QtWidgets import QApplication, QDoubleSpinBox, QFontComboBox, QLabel, QMessageBox
 
 from chordpages import __version__
 from chordpages.app import build_application
@@ -453,9 +453,11 @@ def test_preferences_dialog_persists_selected_language(qtbot, monkeypatch, tmp_p
         class DialogCode:
             Accepted = 1
 
-        def __init__(self, language, icon_size, parent):
+        def __init__(self, language, icon_size, recent_limit, show_full_path, parent):
             self.language = language
             self.icon_size = icon_size
+            self.recent_limit = recent_limit
+            self.show_full_path = show_full_path
             self.parent = parent
 
         def exec(self):
@@ -466,6 +468,12 @@ def test_preferences_dialog_persists_selected_language(qtbot, monkeypatch, tmp_p
 
         def selected_icon_size(self):
             return "large"
+
+        def selected_recent_limit(self):
+            return 8
+
+        def selected_show_full_path(self):
+            return True
 
     monkeypatch.setattr(main_window_module, "PreferencesDialog", FakePreferencesDialog)
     window = MainWindow(settings=settings)
@@ -774,3 +782,52 @@ def test_restore_clears_stale_modified_flag_when_backup_matches_disk(qtbot, tmp_
     assert metadata.path == path.resolve(strict=False)
     assert metadata.modified is False
     assert window.tabs.tabText(window.tabs.currentIndex()) == "clean.pro"
+
+
+def test_reload_current_from_disk(qtbot, monkeypatch, tmp_path):
+    path = tmp_path / "reload.pro"
+    path.write_text("old\n", encoding="utf-8")
+    window = MainWindow(settings=temporary_settings(tmp_path))
+    qtbot.addWidget(window)
+    window.load_path(path)
+    path.write_text("new from disk\n", encoding="utf-8")
+    monkeypatch.setattr(
+        QMessageBox,
+        "question",
+        lambda *args, **kwargs: QMessageBox.StandardButton.Yes,
+    )
+
+    window.reload_current_from_disk()
+
+    assert window.editor.text() == "new from disk\n"
+    assert window.current_document().modified is False
+
+
+def test_encoding_and_line_ending_conversion_marks_document(qtbot, tmp_path):
+    window = MainWindow(settings=temporary_settings(tmp_path))
+    qtbot.addWidget(window)
+    window.editor.set_text("letra\n")
+    window.set_document_encoding("utf-16-le")
+    window.set_document_newline("\r\n")
+
+    assert window.current_document().encoding == "utf-16-le"
+    assert window.current_document().newline == "\r\n"
+    assert window.current_document().modified is True
+    assert "utf-16-le" in window.encoding_label.text()
+    assert "CRLF" in window.encoding_label.text()
+
+
+def test_pinned_tab_is_kept_when_closing_all(qtbot, tmp_path):
+    window = MainWindow(settings=temporary_settings(tmp_path))
+    qtbot.addWidget(window)
+    window.add_document_tab("pinned")
+    pinned_editor = window.editor
+    pinned_metadata = window.current_document()
+    pinned_metadata.pinned = True
+    window.add_document_tab("other")
+
+    window._tab_ctx_close_all()
+
+    assert window.tabs.count() == 1
+    assert window.tabs.widget(0) is pinned_editor
+    assert window.current_document() is pinned_metadata

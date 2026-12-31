@@ -36,6 +36,9 @@ class SessionRecord:
     newline: str
     file_type: str
     modified: bool
+    pinned: bool = False
+    disk_mtime_ns: int | None = None
+    disk_size: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +51,9 @@ class SessionEntry:
     newline: str
     file_type: str
     modified: bool
+    pinned: bool = False
+    disk_mtime_ns: int | None = None
+    disk_size: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,6 +107,9 @@ class SessionManager:
                     "newline": record.newline,
                     "file_type": record.file_type,
                     "modified": bool(record.modified),
+                    "pinned": bool(record.pinned),
+                    "disk_mtime_ns": record.disk_mtime_ns,
+                    "disk_size": record.disk_size,
                     "backup": backup_name,
                 }
             )
@@ -158,6 +167,9 @@ class SessionManager:
                     newline=str(raw.get("newline") or "\n"),
                     file_type=str(raw.get("file_type") or "text"),
                     modified=bool(raw.get("modified")),
+                    pinned=bool(raw.get("pinned")),
+                    disk_mtime_ns=_optional_int(raw.get("disk_mtime_ns")),
+                    disk_size=_optional_int(raw.get("disk_size")),
                 )
             )
 
@@ -213,6 +225,15 @@ def _sync_directory(path: Path) -> None:
         os.fsync(directory_descriptor)
     finally:
         os.close(directory_descriptor)
+
+
+def _optional_int(value: Any) -> int | None:
+    if value is None:
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
 
 
 __all__ = [

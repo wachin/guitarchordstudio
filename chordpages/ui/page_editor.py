@@ -417,6 +417,10 @@ class PageEditor(QWidget):
         scrollbar = self._scroll_area.horizontalScrollBar()
         scrollbar.setValue((scrollbar.minimum() + scrollbar.maximum()) // 2)
 
+    def set_cursor_position(self, position: int) -> None:
+        """Place the cursor at a global document offset."""
+        self._restore_cursor(max(0, int(position)))
+
     def text(self) -> str:
         return self._full_text
 

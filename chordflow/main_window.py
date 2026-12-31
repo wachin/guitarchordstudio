@@ -55,6 +55,11 @@ from .file_operations import (
 )
 from .linguistic_service import create_linguistic_service
 from .resources import app_icon, toolbar_icon
+from .session import (
+    DEFAULT_SESSION_INTERVAL_MS,
+    SessionManager,
+    SessionRecord,
+)
 from .search_dialog import FindInFilesDialog, SynonymsDialog
 from .ui.about_dialog import AboutDialog
 from .ui.save_encoding_dialog import SaveEncodingDialog
@@ -144,7 +149,16 @@ class TextScrollerApp(QMainWindow):
         dialog = AboutDialog(self, dark_mode=dark)
         dialog.exec()
 
-    def __init__(self):
+    def __init__(
+        self,
+        session_manager: SessionManager | None = None,
+        session_interval_ms: int = DEFAULT_SESSION_INTERVAL_MS,
+        restore_session: bool = True,
+        startup_files: tuple[Path, ...] = (),
+        readonly: bool = False,
+        start_line: int | None = None,
+        start_column: int | None = None,
+    ):
         super().__init__()
         app = QApplication.instance()
         if isinstance(app, QApplication):
@@ -167,6 +181,21 @@ class TextScrollerApp(QMainWindow):
         self.opened_files = {}
         self.file_encodings = {}
         self.config = self.config_manager.load()
+        self.session_manager = session_manager or SessionManager()
+        self._session_suspended = False
+        self._restoring_session = False
+        self._session_enabled = restore_session
+        self._readonly = readonly
+        self._pinned_widgets: set[QWidget] = set()
+        self._disk_stats: dict[str, tuple[int | None, int | None]] = {}
+        self._session_timer = QTimer(self)
+        self._session_timer.setSingleShot(True)
+        self._session_timer.setInterval(max(1, session_interval_ms))
+        self._session_timer.timeout.connect(self.save_session)
+        self._file_monitor_timer = QTimer(self)
+        self._file_monitor_timer.setInterval(1000)
+        self._file_monitor_timer.timeout.connect(self._check_external_changes)
+        self._file_monitor_timer.start()
         self.theme = normalize_theme(self.config.get("theme"))
         self.config["theme"] = self.theme
         app = QApplication.instance()
@@ -181,7 +210,22 @@ class TextScrollerApp(QMainWindow):
 
         self.replace_btn.clicked.connect(self.replace_one)
         self.replace_all_btn.clicked.connect(self.replace_all)
+        if restore_session:
+            self._restore_session()
         self.update_recent_files_menu()
+        for startup_path in startup_files:
+            self.open_dropped_file(str(startup_path))
+        if start_line is not None and self.opened_files:
+            self.open_file_at(
+                str(startup_files[0]) if startup_files else (self.opened_files.get(self.tab_widget.currentIndex()) or ""),
+                start_line,
+                start_column or 1,
+            )
+        if readonly:
+            for index in range(self.tab_widget.count()):
+                widget = self.tab_widget.widget(index)
+                if isinstance(widget, CustomTextEdit):
+                    widget.setReadOnly(True)
 
     def select_font(self):
         font, ok = QFontDialog.getFont(
@@ -500,8 +544,11 @@ class TextScrollerApp(QMainWindow):
 
         self.tab_widget.setCurrentWidget(text_widget)
         self.update_window_title()
+        if hasattr(self, "_session_timer") and not self._restoring_session:
+            self._schedule_session_save()
 
     def on_text_changed(self):
+        self._schedule_session_save()
         current_widget = self.get_current_text_widget()
         if current_widget:
             current_index = self.tab_widget.currentIndex()
@@ -561,6 +608,8 @@ class TextScrollerApp(QMainWindow):
             self.add_new_tab()
         self.update_window_title()
         self.update_encoding_label(self.tab_widget.currentIndex())
+        if hasattr(self, "_session_timer") and not self._restoring_session:
+            self._schedule_session_save()
         return True
 
     def _reindex_tabs(self, removed_index: int) -> None:
@@ -575,25 +624,7 @@ class TextScrollerApp(QMainWindow):
                 self._decorators[index] = old_decorators[old_index]
 
     def closeEvent(self, event):
-        for index in range(self.tab_widget.count()):
-            self.tab_widget.setCurrentIndex(index)
-            current_widget = self.tab_widget.widget(index)
-            if isinstance(current_widget, CustomTextEdit) and current_widget.document().isModified():
-                reply = QMessageBox.question(
-                    self,
-                    "Cerrar aplicacion",
-                    f'El documento "{self.tab_widget.tabText(index)}" ha sido modificado. '
-                    "Desea guardar los cambios, o descartarlos?",
-                    QMessageBox.StandardButton.Save
-                    | QMessageBox.StandardButton.Discard
-                    | QMessageBox.StandardButton.Cancel,
-                )
-                if reply == QMessageBox.StandardButton.Save:
-                    self.save_file()
-                elif reply == QMessageBox.StandardButton.Cancel:
-                    event.ignore()
-                    return
-
+        self.save_session()
         event.accept()
 
     def get_current_text_widget(self):
@@ -648,6 +679,15 @@ class TextScrollerApp(QMainWindow):
         save_as_encoding_action = QAction("Guardar Codificacion como...", self)
         save_as_encoding_action.triggered.connect(self.save_file_with_encoding)
         file_menu.addAction(save_as_encoding_action)
+
+        reload_action = QAction("Recargar desde disco", self)
+        reload_action.setShortcut("Ctrl+R")
+        reload_action.triggered.connect(self.reload_current_from_disk)
+        file_menu.addAction(reload_action)
+
+        save_copy_action = QAction("Guardar una copia como...", self)
+        save_copy_action.triggered.connect(self.save_file_copy_as)
+        file_menu.addAction(save_copy_action)
 
         file_menu.addSeparator()
 
@@ -727,6 +767,35 @@ class TextScrollerApp(QMainWindow):
             self.theme_menu.addAction(action)
             self._theme_actions[theme_code] = action
 
+        encoding_menu = menu_bar.addMenu("Codificación")
+        convert_menu = encoding_menu.addMenu("Convertir")
+        for label, codec in (
+            ("Convertir a UTF-8", "utf-8"),
+            ("Convertir a UTF-8 con BOM", "utf-8-sig"),
+            ("Convertir a UTF-16 LE", "utf-16-le"),
+            ("Convertir a UTF-16 BE", "utf-16-be"),
+            ("Convertir a ANSI (Windows-1252)", "cp1252"),
+            ("Convertir a ISO-8859-1", "iso-8859-1"),
+        ):
+            action = convert_menu.addAction(label)
+            action.triggered.connect(
+                lambda checked=False, selected=codec: self.set_document_encoding(
+                    selected
+                )
+            )
+        newline_menu = encoding_menu.addMenu("Convertir terminador de línea")
+        for label, newline in (
+            ("Convertir a Unix LF", "Unix (LF)"),
+            ("Convertir a Windows CRLF", "Windows (CRLF)"),
+            ("Convertir a Mac CR", "Mac (CR)"),
+        ):
+            action = newline_menu.addAction(label)
+            action.triggered.connect(
+                lambda checked=False, selected=newline: self.set_document_line_ending(
+                    selected
+                )
+            )
+
         tools_menu = menu_bar.addMenu("Herramientas")
 
         synonyms_action = QAction("Sinonimos...", self)
@@ -770,6 +839,17 @@ class TextScrollerApp(QMainWindow):
         options_menu.addAction(change_speed_action)
 
         options_menu.addSeparator()
+        recent_options = options_menu.addMenu("Archivos recientes")
+        recent_options.addAction("Limpiar recientes").triggered.connect(
+            self.clear_recent_files
+        )
+        recent_options.addAction("Cambiar límite...").triggered.connect(
+            self.change_recent_limit
+        )
+        full_path_action = recent_options.addAction("Mostrar rutas completas")
+        full_path_action.setCheckable(True)
+        full_path_action.setChecked(bool(self.config.get("recent_show_full_path", False)))
+        full_path_action.toggled.connect(self.set_recent_show_full_path)
         if self._linguistic_service is not None:
             self._build_language_menu(options_menu)
         else:
@@ -817,6 +897,13 @@ class TextScrollerApp(QMainWindow):
         self._ctx_copy_path.triggered.connect(self._tab_ctx_copy_path)
         self._ctx_delete = QAction(self.tr("Delete"), self)
         self._ctx_delete.triggered.connect(self._tab_ctx_delete)
+        self._ctx_pin = QAction(self.tr("Pin tab"), self)
+        self._ctx_pin.setCheckable(True)
+        self._ctx_pin.triggered.connect(self._tab_ctx_toggle_pin)
+        self._ctx_close_unchanged = QAction(self.tr("Close all unchanged"), self)
+        self._ctx_close_unchanged.triggered.connect(
+            self._tab_ctx_close_unchanged
+        )
         self._tab_context_icon_actions = (
             ("_ctx_close", "close-tab"),
             ("_ctx_close_others", "close-others"),
@@ -831,6 +918,8 @@ class TextScrollerApp(QMainWindow):
             ("_ctx_copy", "copy"),
             ("_ctx_copy_path", "copy-path"),
             ("_ctx_delete", "delete"),
+            ("_ctx_pin", "pin"),
+            ("_ctx_close_unchanged", "close-unchanged"),
         )
         self._refresh_tab_context_icons()
 
@@ -856,6 +945,9 @@ class TextScrollerApp(QMainWindow):
             self._ctx_delete,
         ):
             self.tab_context_menu.addAction(action)
+        self.tab_context_menu.addSeparator()
+        self.tab_context_menu.addAction(self._ctx_pin)
+        self.tab_context_menu.addAction(self._ctx_close_unchanged)
         tab_bar = self.tab_widget.tabBar()
         tab_bar.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         tab_bar.customContextMenuRequested.connect(self._show_tab_context_menu)
@@ -896,6 +988,44 @@ class TextScrollerApp(QMainWindow):
         self._ctx_copy.setEnabled(has_doc)
         self._ctx_copy_path.setEnabled(has_path)
         self._ctx_delete.setEnabled(has_path)
+        pinned = widget in self._pinned_widgets if widget is not None else False
+        self._ctx_pin.setChecked(pinned)
+        self._ctx_pin.setText(self.tr("Unpin tab") if pinned else self.tr("Pin tab"))
+        self._ctx_pin.setEnabled(has_doc)
+        self._ctx_close_unchanged.setEnabled(count > 0)
+
+    def _set_tab_label(self, index: int, name: str) -> None:
+        widget = self.tab_widget.widget(index)
+        prefix = "📌 " if widget in getattr(self, "_pinned_widgets", set()) else ""
+        self.tab_widget.setTabText(index, prefix + name)
+
+    def _tab_ctx_toggle_pin(self) -> None:
+        if self._context_tab_index < 0:
+            return
+        widget = self.tab_widget.widget(self._context_tab_index)
+        if widget is None:
+            return
+        if widget in self._pinned_widgets:
+            self._pinned_widgets.remove(widget)
+        else:
+            self._pinned_widgets.add(widget)
+        self._update_tab_context_actions(self._context_tab_index)
+        name = self.opened_files.get(self._context_tab_index)
+        self._set_tab_label(
+            self._context_tab_index,
+            os.path.basename(name) if name else "Nuevo archivo",
+        )
+        self._schedule_session_save()
+
+    def _tab_ctx_close_unchanged(self) -> None:
+        for candidate in range(self.tab_widget.count() - 1, -1, -1):
+            widget = self.tab_widget.widget(candidate)
+            if widget in self._pinned_widgets:
+                continue
+            if isinstance(widget, CustomTextEdit) and widget.document().isModified():
+                continue
+            if not self.close_tab(candidate):
+                return
 
     def _tab_ctx_close(self) -> None:
         if self._context_tab_index >= 0:
@@ -907,7 +1037,8 @@ class TextScrollerApp(QMainWindow):
         if target is None:
             return
         for candidate in range(self.tab_widget.count() - 1, -1, -1):
-            if self.tab_widget.widget(candidate) is target:
+            widget = self.tab_widget.widget(candidate)
+            if widget is target or widget in self._pinned_widgets:
                 continue
             if not self.close_tab(candidate):
                 break
@@ -915,17 +1046,20 @@ class TextScrollerApp(QMainWindow):
             self.tab_widget.setCurrentWidget(target)
 
     def _tab_ctx_close_all(self) -> None:
-        while self.tab_widget.count() > 1:
-            if not self.close_tab(self.tab_widget.count() - 1):
+        for candidate in range(self.tab_widget.count() - 1, -1, -1):
+            widget = self.tab_widget.widget(candidate)
+            if widget in self._pinned_widgets:
+                continue
+            if not self.close_tab(candidate):
                 return
-        if self.tab_widget.count():
-            self.close_tab(0)
 
     def _tab_ctx_close_left(self) -> None:
         index = self._context_tab_index
         if index < 0:
             return
         for candidate in range(index - 1, -1, -1):
+            if self.tab_widget.widget(candidate) in self._pinned_widgets:
+                continue
             if not self.close_tab(candidate):
                 break
 
@@ -934,6 +1068,8 @@ class TextScrollerApp(QMainWindow):
         if index < 0:
             return
         while self.tab_widget.count() > index + 1:
+            if self.tab_widget.widget(index + 1) in self._pinned_widgets:
+                break
             if not self.close_tab(index + 1):
                 break
 
@@ -1083,11 +1219,309 @@ class TextScrollerApp(QMainWindow):
             ]
         else:
             self.opened_files[index] = str(target)
-        self.tab_widget.setTabText(index, target.name)
+        self._set_tab_label(index, target.name)
         if old_path:
             self.add_to_recent_files(str(target))
         self.update_encoding_label(index)
         self.update_window_title()
+
+    @staticmethod
+    def _disk_signature(path_value: str | Path | None):
+        if not path_value:
+            return None, None
+        try:
+            stat = Path(path_value).stat()
+        except OSError:
+            return None, None
+        return stat.st_mtime_ns, stat.st_size
+
+    def _tab_encoding_info(self, index: int) -> tuple[str, str]:
+        path = self.opened_files.get(index)
+        info = self.file_encodings.get(path) if path else None
+        widget = self.tab_widget.widget(index)
+        encoding = (
+            (info or {}).get("encoding")
+            or getattr(widget, "_encoding", None)
+            or "utf-8"
+        )
+        line_ending = (
+            (info or {}).get("line_ending")
+            or getattr(widget, "_line_ending", None)
+            or "Unix (LF)"
+        )
+        return str(encoding), str(line_ending)
+
+    def _set_tab_encoding_info(
+        self, index: int, encoding: str, line_ending: str
+    ) -> None:
+        widget = self.tab_widget.widget(index)
+        if isinstance(widget, CustomTextEdit):
+            widget._encoding = encoding
+            widget._line_ending = line_ending
+        path = self.opened_files.get(index)
+        if path:
+            self.file_encodings[path] = {
+                "encoding": encoding,
+                "line_ending": line_ending,
+            }
+
+    def save_session(self):
+        """Write all open tabs to the automatic session snapshot."""
+        self._session_timer.stop()
+        if self._restoring_session or not self._session_enabled:
+            return None
+        records = []
+        for index in range(self.tab_widget.count()):
+            widget = self.tab_widget.widget(index)
+            if not isinstance(widget, CustomTextEdit):
+                continue
+            path = self.opened_files.get(index)
+            encoding, line_ending = self._tab_encoding_info(index)
+            mtime, size = self._disk_signature(path)
+            records.append(
+                SessionRecord(
+                    path=Path(path) if path else None,
+                    text=widget.toPlainText(),
+                    encoding=encoding,
+                    line_ending=line_ending,
+                    modified=widget.document().isModified(),
+                    pinned=widget in self._pinned_widgets,
+                    disk_mtime_ns=mtime,
+                    disk_size=size,
+                )
+            )
+        try:
+            return self.session_manager.save(records, self.tab_widget.currentIndex())
+        except OSError as error:
+            self.statusBar().showMessage(
+                self.tr("Could not save session: {error}").format(error=error)
+            )
+            return None
+
+    def _restore_session(self) -> None:
+        snapshot = self.session_manager.load()
+        if not snapshot.entries:
+            return
+        self._restoring_session = True
+        initial_widget = self.get_current_text_widget()
+        restored: dict[int, CustomTextEdit] = {}
+        try:
+            for entry_index, entry in enumerate(snapshot.entries):
+                path = entry.path
+                text = entry.text
+                encoding = entry.encoding
+                line_ending = entry.line_ending
+                modified = entry.modified if text is not None else False
+                if text is not None and path is not None and path.is_file():
+                    current = self._disk_signature(path)
+                    if (
+                        entry.disk_mtime_ns is not None
+                        and entry.disk_size is not None
+                        and current != (entry.disk_mtime_ns, entry.disk_size)
+                    ):
+                        reply = QMessageBox.question(
+                            self,
+                            self.tr("File changed on disk"),
+                            self.tr(
+                                '"{name}" was modified by another program. '
+                                "Reload the external version?"
+                            ).format(name=path.name),
+                            QMessageBox.StandardButton.Yes
+                            | QMessageBox.StandardButton.No,
+                            QMessageBox.StandardButton.No,
+                        )
+                        if reply == QMessageBox.StandardButton.Yes:
+                            text = None
+                    elif text is not None:
+                        try:
+                            disk_content, disk_info = read_file(str(path))
+                        except Exception:
+                            disk_content = None
+                        if disk_content == text:
+                            modified = False
+                            encoding = disk_info["encoding"]
+                            line_ending = disk_info["line_ending"]
+                if text is None:
+                    if path is None or not path.is_file():
+                        continue
+                    try:
+                        content, info = read_file(str(path))
+                    except Exception:
+                        continue
+                    text = content
+                    encoding = info["encoding"]
+                    line_ending = info["line_ending"]
+                    modified = False
+                self.add_new_tab(
+                    file_name=path.name if path is not None else None,
+                    content=text,
+                    file_path=str(path) if path is not None else None,
+                )
+                widget = self.tab_widget.currentWidget()
+                if not isinstance(widget, CustomTextEdit):
+                    continue
+                index = self.tab_widget.indexOf(widget)
+                self._set_tab_encoding_info(index, encoding, line_ending)
+                widget.document().setModified(modified)
+                if entry.pinned:
+                    self._pinned_widgets.add(widget)
+                if path is not None and path.is_file():
+                    self._remember_disk_signature(str(path))
+                self.tab_widget.setTabText(
+                    index,
+                    ("📌 " if entry.pinned else "")
+                    + (path.name if path is not None else "Nuevo archivo"),
+                )
+                restored[entry_index] = widget
+            if restored:
+                initial_index = self.tab_widget.indexOf(initial_widget)
+                if initial_index >= 0 and self.tab_widget.count() > 1:
+                    self._close_tab_now(initial_index)
+                target = restored.get(snapshot.current_index)
+                if target is None:
+                    target = restored[max(restored)]
+                self.tab_widget.setCurrentWidget(target)
+                self.update_encoding_label(self.tab_widget.currentIndex())
+                self.update_window_title()
+        finally:
+            self._restoring_session = False
+            self._session_suspended = False
+
+    def _schedule_session_save(self) -> None:
+        if self._session_suspended or self._restoring_session:
+            return
+        self._session_timer.start()
+
+    def _remember_disk_signature(self, path_value: str | None) -> None:
+        if path_value:
+            self._disk_stats[path_value] = self._disk_signature(path_value)
+
+    def set_document_encoding(self, codec: str) -> None:
+        index = self.tab_widget.currentIndex()
+        _encoding, line_ending = self._tab_encoding_info(index)
+        self._set_tab_encoding_info(index, codec, line_ending)
+        widget = self.tab_widget.widget(index)
+        if isinstance(widget, CustomTextEdit):
+            widget.document().setModified(True)
+        self.update_encoding_label(index)
+        self.update_window_title()
+        self._schedule_session_save()
+
+    def set_document_line_ending(self, line_ending: str) -> None:
+        index = self.tab_widget.currentIndex()
+        encoding, _line_ending = self._tab_encoding_info(index)
+        self._set_tab_encoding_info(index, encoding, line_ending)
+        widget = self.tab_widget.widget(index)
+        if isinstance(widget, CustomTextEdit):
+            widget.document().setModified(True)
+        self.update_encoding_label(index)
+        self.update_window_title()
+        self._schedule_session_save()
+
+    def reload_current_from_disk(self) -> None:
+        index = self.tab_widget.currentIndex()
+        path_value = self.opened_files.get(index)
+        if not path_value or not os.path.isfile(path_value):
+            return
+        widget = self.tab_widget.widget(index)
+        if not isinstance(widget, CustomTextEdit):
+            return
+        if widget.document().isModified():
+            reply = QMessageBox.question(
+                self,
+                "Recargar desde disco",
+                "Este archivo fue modificado. ¿Recargarlo y perder los cambios "
+                "hechos en ChordFlow?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if reply != QMessageBox.StandardButton.Yes:
+                return
+        self._reload_tab_from_disk(index, confirm=False)
+
+    def _reload_tab_from_disk(self, index: int, *, confirm: bool) -> None:
+        path_value = self.opened_files.get(index)
+        widget = self.tab_widget.widget(index)
+        if not path_value or not isinstance(widget, CustomTextEdit):
+            return
+        if confirm and widget.document().isModified():
+            reply = QMessageBox.question(
+                self,
+                "Archivo modificado",
+                f'"{os.path.basename(path_value)}" fue modificado por otro programa. '
+                "¿Desea recargarlo?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if reply != QMessageBox.StandardButton.Yes:
+                self._remember_disk_signature(path_value)
+                return
+        try:
+            content, info = read_file(path_value)
+        except Exception as error:
+            QMessageBox.critical(self, "Error", f"No se pudo recargar: {error}")
+            return
+        widget.setPlainText(content)
+        self._set_tab_encoding_info(
+            index, info["encoding"], info["line_ending"]
+        )
+        widget.document().setModified(False)
+        self._remember_disk_signature(path_value)
+        self.update_encoding_label(index)
+        self.update_window_title()
+        self._schedule_session_save()
+        self.statusBar().showMessage(f"Recargado desde disco: {path_value}")
+
+    def _check_external_changes(self) -> None:
+        if not self.isVisible():
+            return
+        for index in range(self.tab_widget.count()):
+            path_value = self.opened_files.get(index)
+            if not path_value or not os.path.isfile(path_value):
+                continue
+            current = self._disk_signature(path_value)
+            previous = self._disk_stats.get(path_value)
+            if previous is None:
+                self._disk_stats[path_value] = current
+                continue
+            if previous == current:
+                continue
+            reply = QMessageBox.question(
+                self,
+                "Archivo modificado",
+                f'"{os.path.basename(path_value)}" fue modificado por otro programa. '
+                "¿Desea recargarlo?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if reply == QMessageBox.StandardButton.Yes:
+                self._reload_tab_from_disk(index, confirm=False)
+            else:
+                self._disk_stats[path_value] = current
+                widget = self.tab_widget.widget(index)
+                if isinstance(widget, CustomTextEdit):
+                    widget.document().setModified(True)
+                    self.update_window_title()
+                    self._schedule_session_save()
+
+    def save_file_copy_as(self) -> None:
+        current_widget = self.get_current_text_widget()
+        if not current_widget:
+            return
+        index = self.tab_widget.currentIndex()
+        suggested_name = self.opened_files.get(index, "Nuevo archivo.txt")
+        file_path, _ = QFileDialog.getSaveFileName(
+            self, "Guardar una copia como", suggested_name, "Archivos de texto (*.txt)"
+        )
+        if not file_path:
+            return
+        encoding, line_ending = self._tab_encoding_info(index)
+        try:
+            write_file(file_path, current_widget.toPlainText(), encoding, line_ending)
+        except Exception as error:
+            QMessageBox.critical(self, "Error", f"No se pudo guardar la copia: {error}")
+            return
+        self.statusBar().showMessage(f"Copia guardada: {file_path}")
 
     def selected_word_for_synonyms(self):
         text_widget = self.get_current_text_widget()
@@ -1220,21 +1654,54 @@ class TextScrollerApp(QMainWindow):
     def update_recent_files_menu(self):
         self.recent_menu.clear()
         recent_files = self.config.get("recent_files", [])
+        show_full_path = bool(self.config.get("recent_show_full_path", False))
 
         for entry in recent_files:
             file_path = entry["path"]
             timestamp = entry["timestamp"]
-
-            action = QAction(f"{os.path.basename(file_path)} - {timestamp}", self)
+            label = (
+                f"{file_path} - {timestamp}"
+                if show_full_path
+                else f"{os.path.basename(file_path)} - {timestamp}"
+            )
+            action = QAction(label, self)
+            action.setToolTip(file_path)
             action.triggered.connect(lambda checked, path=file_path: self.open_recent_file(path))
             self.recent_menu.addAction(action)
-
-            path_action = QAction(f"Ruta: {file_path}", self)
-            path_action.setEnabled(False)
-            self.recent_menu.addAction(path_action)
+            if not show_full_path:
+                path_action = QAction(f"Ruta: {file_path}", self)
+                path_action.setEnabled(False)
+                self.recent_menu.addAction(path_action)
 
         if not recent_files:
             self.recent_menu.addAction("No hay archivos recientes").setEnabled(False)
+        self.recent_menu.addSeparator()
+        clear_action = self.recent_menu.addAction("Limpiar recientes")
+        clear_action.triggered.connect(self.clear_recent_files)
+
+    def set_recent_show_full_path(self, enabled: bool):
+        self.config["recent_show_full_path"] = bool(enabled)
+        self.save_config()
+        self.update_recent_files_menu()
+
+    def clear_recent_files(self):
+        self.config["recent_files"] = []
+        self.save_config()
+        self.update_recent_files_menu()
+
+    def change_recent_limit(self):
+        current = int(self.config.get("recent_file_limit", 10))
+        value, accepted = QInputDialog.getInt(
+            self,
+            "Límite de archivos recientes",
+            "Número máximo de archivos recientes:",
+            value=current,
+            min=1,
+            max=50,
+        )
+        if accepted:
+            self.config["recent_file_limit"] = value
+            self.save_config()
 
     def open_recent_file(self, file_path):
         if os.path.exists(file_path):
@@ -1274,6 +1741,7 @@ class TextScrollerApp(QMainWindow):
                     "encoding": encoding,
                     "line_ending": line_ending,
                 }
+                self._remember_disk_signature(file_path)
                 self.encoding_label.setText(
                     f"Codificacion: {encoding} | Terminador de linea: {line_ending}"
                 )
@@ -1282,8 +1750,9 @@ class TextScrollerApp(QMainWindow):
                 if current_widget and not current_widget.toPlainText().strip():
                     current_widget.setPlainText(content)
                     index = self.tab_widget.indexOf(current_widget)
-                    self.tab_widget.setTabText(index, os.path.basename(file_path))
+                    self._set_tab_label(index, os.path.basename(file_path))
                     self.opened_files[index] = file_path
+                    self._set_tab_encoding_info(index, encoding, line_ending)
                 else:
                     self.add_new_tab(
                         file_name=os.path.basename(file_path),
@@ -1295,6 +1764,7 @@ class TextScrollerApp(QMainWindow):
                 self.save_config()
                 self.update_window_title()
                 self.add_to_recent_files(file_path)
+                self._schedule_session_save()
             except Exception as error:
                 QMessageBox.critical(self, "Error", f"No se pudo abrir el archivo: {error}")
         else:
@@ -1327,6 +1797,7 @@ class TextScrollerApp(QMainWindow):
                     "encoding": encoding,
                     "line_ending": line_ending,
                 }
+                self._remember_disk_signature(file_path)
                 self.encoding_label.setText(
                     f"Codificacion: {encoding} | Terminador de linea: {line_ending}"
                 )
@@ -1335,7 +1806,7 @@ class TextScrollerApp(QMainWindow):
                 if current_widget and not current_widget.toPlainText().strip():
                     current_widget.setPlainText(content)
                     index = self.tab_widget.indexOf(current_widget)
-                    self.tab_widget.setTabText(index, os.path.basename(file_path))
+                    self._set_tab_label(index, os.path.basename(file_path))
                     self.opened_files[index] = file_path
                 else:
                     self.add_new_tab(
@@ -1348,6 +1819,7 @@ class TextScrollerApp(QMainWindow):
                 self.save_config()
                 self.update_window_title()
                 self.add_to_recent_files(file_path)
+                self._schedule_session_save()
             except Exception as error:
                 QMessageBox.critical(self, "Error", f"No se pudo abrir el archivo: {error}")
 
@@ -1379,12 +1851,7 @@ class TextScrollerApp(QMainWindow):
         if not file_path:
             return self.save_file_as()
         try:
-            encoding = self.file_encodings.get(file_path, {}).get(
-                "encoding", "utf-8"
-            )
-            line_ending = self.file_encodings.get(file_path, {}).get(
-                "line_ending", "Unix (LF)"
-            )
+            encoding, line_ending = self._tab_encoding_info(index)
             write_file(file_path, current_widget.toPlainText(), encoding, line_ending)
         except Exception as error:
             QMessageBox.critical(
@@ -1395,7 +1862,9 @@ class TextScrollerApp(QMainWindow):
             return False
 
         current_widget.document().setModified(False)
+        self._remember_disk_signature(file_path)
         self.update_window_title()
+        self._schedule_session_save()
         return True
 
     def save_file_as(self) -> bool:
@@ -1419,12 +1888,7 @@ class TextScrollerApp(QMainWindow):
         if not file_path:
             return False
         try:
-            encoding = self.file_encodings.get(suggested_name, {}).get(
-                "encoding", "utf-8"
-            )
-            line_ending = self.file_encodings.get(suggested_name, {}).get(
-                "line_ending", "Unix (LF)"
-            )
+            encoding, line_ending = self._tab_encoding_info(index)
             write_file(file_path, current_widget.toPlainText(), encoding, line_ending)
         except Exception as error:
             QMessageBox.critical(
@@ -1439,11 +1903,14 @@ class TextScrollerApp(QMainWindow):
             "encoding": encoding,
             "line_ending": line_ending,
         }
-        self.tab_widget.setTabText(index, os.path.basename(file_path))
+        self._set_tab_label(index, os.path.basename(file_path))
         current_widget.document().setModified(False)
+        self._set_tab_encoding_info(index, encoding, line_ending)
+        self._remember_disk_signature(file_path)
         self.add_to_recent_files(file_path)
         self.update_encoding_label(index)
         self.update_window_title()
+        self._schedule_session_save()
         return True
 
     def save_file_with_encoding(self) -> bool:
@@ -1485,11 +1952,13 @@ class TextScrollerApp(QMainWindow):
             "encoding": codec,
             "line_ending": line_ending,
         }
-        self.tab_widget.setTabText(index, os.path.basename(file_path))
+        self._set_tab_label(index, os.path.basename(file_path))
         current_widget.document().setModified(False)
+        self._remember_disk_signature(file_path)
         self.add_to_recent_files(file_path)
         self.update_encoding_label(index)
         self.update_window_title()
+        self._schedule_session_save()
         return True
 
     def start_scrolling(self):

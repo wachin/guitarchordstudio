@@ -70,7 +70,11 @@ def add_to_recent_files(config: dict, file_path: str) -> dict:
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     recent = [item for item in recent if item["path"] != file_path]
     recent.insert(0, {"path": file_path, "timestamp": timestamp})
-    config["recent_files"] = recent[:9]
+    try:
+        limit = int(config.get("recent_file_limit", 10))
+    except (TypeError, ValueError):
+        limit = 10
+    config["recent_files"] = recent[: max(1, min(50, limit))]
     return config
 
 

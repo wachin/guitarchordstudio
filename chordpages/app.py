@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 from collections.abc import Sequence
 
+from PyQt6.QtCore import QCommandLineOption, QCommandLineParser
 from PyQt6.QtWidgets import QApplication
 
 from chordpages import __version__
@@ -43,6 +45,33 @@ def build_application(
 def main(argv: Sequence[str] | None = None) -> int:
     """Start the ChordPages GUI application."""
     app = build_application(argv)
-    window = MainWindow(settings=SettingsManager())
+    parser = QCommandLineParser()
+    parser.setApplicationDescription("ChordPages WYSIWYG chord sheet editor")
+    parser.addHelpOption()
+    parser.addVersionOption()
+    parser.addPositionalArgument("files", "Documents to open", "[files...]")
+    parser.addOption(QCommandLineOption("nosession", "Do not restore or save the session"))
+    parser.addOption(QCommandLineOption("readonly", "Open documents read-only"))
+    parser.addOption(QCommandLineOption("line", "Go to this line", "line"))
+    parser.addOption(QCommandLineOption("column", "Go to this column", "column"))
+    parser.process(app)
+
+    def _number(option: str) -> int | None:
+        value = parser.value(option).strip()
+        if not value:
+            return None
+        try:
+            return max(1, int(value))
+        except ValueError:
+            return None
+
+    window = MainWindow(
+        settings=SettingsManager(),
+        restore_session=not parser.isSet("nosession"),
+        startup_files=tuple(Path(value) for value in parser.positionalArguments()),
+        readonly=parser.isSet("readonly"),
+        start_line=_number("line"),
+        start_column=_number("column"),
+    )
     window.show()
     return app.exec()

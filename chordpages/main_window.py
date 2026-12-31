@@ -78,6 +78,7 @@ from chordpages.ui.page_editor import (
 )
 from chordpages.ui.about_dialog import AboutDialog
 from chordpages.ui.preferences_dialog import PreferencesDialog
+from chordpages.ui.save_encoding_dialog import SaveEncodingDialog
 
 
 DEFAULT_ZOOM = 1.4
@@ -146,6 +147,9 @@ class DocumentTab:
     newline: str = DEFAULT_NEWLINE
     file_type: str = DEFAULT_FILE_TYPE
     modified: bool = False
+    pinned: bool = False
+    disk_mtime_ns: int | None = None
+    disk_size: int | None = None
 
 
 class MainWindow(QMainWindow):
@@ -157,6 +161,11 @@ class MainWindow(QMainWindow):
         backup_manager: BackupManager | None = None,
         session_manager: SessionManager | None = None,
         session_interval_ms: int = DEFAULT_SESSION_INTERVAL_MS,
+        restore_session: bool = True,
+        startup_files: tuple[Path, ...] = (),
+        readonly: bool = False,
+        start_line: int | None = None,
+        start_column: int | None = None,
     ):
         super().__init__()
         self.settings = settings or SettingsManager()
@@ -164,6 +173,8 @@ class MainWindow(QMainWindow):
         self.session_manager = session_manager or SessionManager()
         self._session_suspended = False
         self._restoring_session = False
+        self._session_enabled = restore_session
+        self._readonly = readonly
         self._editor_font = self._load_editor_font()
         self._default_zoom = self.settings.editor_zoom(DEFAULT_ZOOM)
         self._icon_size = self.settings.icon_size(DEFAULT_ICON_SIZE)
@@ -188,6 +199,11 @@ class MainWindow(QMainWindow):
         self._session_timer.setSingleShot(True)
         self._session_timer.setInterval(max(1, session_interval_ms))
         self._session_timer.timeout.connect(self.save_session)
+        self._file_monitor_timer = QTimer(self)
+        self._file_monitor_timer.setSingleShot(False)
+        self._file_monitor_timer.setInterval(1000)
+        self._file_monitor_timer.timeout.connect(self._check_external_changes)
+        self._file_monitor_timer.start()
         self.setWindowIcon(app_icon())
         self.setCentralWidget(self.tabs)
         self.setWindowTitle(self._window_title())
@@ -208,7 +224,21 @@ class MainWindow(QMainWindow):
         self._sync_page_view_actions()
         self._sync_font_controls()
         self.settings.restore_main_window(self)
-        self._restore_session()
+        if restore_session:
+            self._restore_session()
+        for startup_path in startup_files:
+            self.load_path(startup_path)
+        if readonly:
+            for page_editor in self._documents:
+                for page in page_editor.pages():
+                    page.editor.setReadOnly(True)
+        if start_line is not None and self.current_path is not None:
+            lines = self.editor.text().splitlines(keepends=True)
+            line_index = max(0, min(start_line - 1, max(0, len(lines) - 1)))
+            offset = sum(len(line) for line in lines[:line_index])
+            if start_column is not None:
+                offset += max(0, start_column - 1)
+            self.editor.set_cursor_position(offset)
         self.statusBar().showMessage(self.tr("Ready"))
 
     @property
@@ -355,6 +385,8 @@ class MainWindow(QMainWindow):
 
     def _tab_label(self, metadata: DocumentTab) -> str:
         label = metadata.path.name if metadata.path else self.tr("Untitled")
+        if metadata.pinned:
+            label = f"📌 {label}"
         return f"*{label}" if metadata.modified else label
 
     def _refresh_tab_label(self, editor: PageEditor) -> None:
@@ -578,6 +610,7 @@ class MainWindow(QMainWindow):
             editor = self.add_document_tab(text=text, path=resolved_path, file_info=file_info)
             metadata = self._documents[editor]
         metadata.modified = False
+        self._set_disk_signature(metadata)
         self._refresh_tab_label(editor)
         self.current_path = metadata.path
         self.settings.remember_file(path)
@@ -611,10 +644,13 @@ class MainWindow(QMainWindow):
         try:
             if detect_file_type(path) == "chordpages":
                 document = ChordPagesDocument(text=self.editor.text())
-                write_text_file(path, document.to_mchord(), "utf-8", "\n")
+                write_text_file(
+                    path,
+                    document.to_mchord(),
+                    metadata.encoding or DEFAULT_ENCODING,
+                    metadata.newline or DEFAULT_NEWLINE,
+                )
                 metadata.file_type = "chordpages"
-                metadata.encoding = "utf-8"
-                metadata.newline = "\n"
             else:
                 metadata.file_type = detect_file_type(path)
                 write_text_file(
@@ -631,6 +667,7 @@ class MainWindow(QMainWindow):
         self.current_path = metadata.path
         self._persist_file_view_settings(metadata)
         metadata.modified = False
+        self._set_disk_signature(metadata)
         self._refresh_tab_label(self.editor)
         self._session_dirty = False
         self._session_timer.stop()
@@ -686,6 +723,8 @@ class MainWindow(QMainWindow):
         dialog = PreferencesDialog(
             self.settings.language(),
             self._icon_size,
+            self.settings.recent_file_limit(),
+            self.settings.recent_show_full_path(),
             self,
         )
         if dialog.exec() != PreferencesDialog.DialogCode.Accepted:
@@ -693,9 +732,22 @@ class MainWindow(QMainWindow):
 
         language = dialog.selected_language()
         icon_size = getattr(dialog, "selected_icon_size", lambda: self._icon_size)()
+        recent_limit = getattr(
+            dialog,
+            "selected_recent_limit",
+            self.settings.recent_file_limit,
+        )()
+        show_full_path = getattr(
+            dialog,
+            "selected_show_full_path",
+            self.settings.recent_show_full_path,
+        )()
         self.settings.set_language(language)
         self.settings.set_icon_size(icon_size)
+        self.settings.set_recent_file_limit(recent_limit)
+        self.settings.set_recent_show_full_path(show_full_path)
         self._apply_icon_size(icon_size)
+        self.settings.recent_files()
         self.settings.sync()
         app = QApplication.instance()
         if isinstance(app, QApplication):
@@ -844,7 +896,7 @@ class MainWindow(QMainWindow):
     def save_session(self) -> Path | None:
         """Write all open tabs to the automatic session snapshot."""
         self._session_timer.stop()
-        if self._restoring_session:
+        if self._restoring_session or not self._session_enabled:
             return None
         records = [
             SessionRecord(
@@ -854,6 +906,9 @@ class MainWindow(QMainWindow):
                 newline=metadata.newline,
                 file_type=metadata.file_type,
                 modified=metadata.modified,
+                pinned=metadata.pinned,
+                disk_mtime_ns=metadata.disk_mtime_ns,
+                disk_size=metadata.disk_size,
             )
             for editor, metadata in self._documents.items()
         ]
@@ -884,6 +939,30 @@ class MainWindow(QMainWindow):
                 newline = entry.newline
                 file_type = entry.file_type
                 modified = entry.modified if text is not None else False
+
+                if text is not None and path is not None and path.is_file():
+                    current_mtime, current_size = self._disk_signature(path)
+                    if (
+                        entry.disk_mtime_ns is not None
+                        and entry.disk_size is not None
+                        and (
+                            current_mtime != entry.disk_mtime_ns
+                            or current_size != entry.disk_size
+                        )
+                    ):
+                        reply = QMessageBox.question(
+                            self,
+                            self.tr("File changed on disk"),
+                            self.tr(
+                                '"{name}" was modified by another program. '
+                                "Reload the external version?"
+                            ).format(name=path.name),
+                            QMessageBox.StandardButton.Yes
+                            | QMessageBox.StandardButton.No,
+                            QMessageBox.StandardButton.No,
+                        )
+                        if reply == QMessageBox.StandardButton.Yes:
+                            text = None
 
                 if text is None:
                     if path is None or not path.is_file():
@@ -931,6 +1010,11 @@ class MainWindow(QMainWindow):
                 )
                 metadata = self._documents[editor]
                 metadata.modified = modified
+                metadata.pinned = entry.pinned
+                metadata.disk_mtime_ns = entry.disk_mtime_ns
+                metadata.disk_size = entry.disk_size
+                if metadata.path is not None and metadata.path.is_file():
+                    self._set_disk_signature(metadata)
                 self._refresh_tab_label(editor)
                 restored[entry_index] = editor
 
@@ -963,6 +1047,47 @@ class MainWindow(QMainWindow):
         self.save_as_action = QAction(self.tr("Save As..."), self)
         self.save_as_action.setShortcut("Ctrl+Shift+S")
         self.save_as_action.triggered.connect(self.save_document_as)
+
+        self.reload_action = QAction(self.tr("Reload from Disk"), self)
+        self.reload_action.setShortcut("Ctrl+R")
+        self.reload_action.triggered.connect(self.reload_current_from_disk)
+
+        self.save_copy_action = QAction(self.tr("Save a Copy As..."), self)
+        self.save_copy_action.triggered.connect(self.save_copy_as)
+
+        self.save_encoding_action = QAction(self.tr("Save Encoding As..."), self)
+        self.save_encoding_action.triggered.connect(self.save_document_with_encoding)
+
+        self.encoding_actions: list[QAction] = []
+        for label, codec in (
+            (self.tr("Convert to UTF-8"), "utf-8"),
+            (self.tr("Convert to UTF-8 with BOM"), "utf-8-sig"),
+            (self.tr("Convert to UTF-16 LE"), "utf-16-le"),
+            (self.tr("Convert to UTF-16 BE"), "utf-16-be"),
+            (self.tr("Convert to ANSI (Windows-1252)"), "cp1252"),
+            (self.tr("Convert to ISO-8859-1"), "iso-8859-1"),
+        ):
+            action = QAction(label, self)
+            action.triggered.connect(
+                lambda checked=False, selected=codec: self.set_document_encoding(
+                    selected
+                )
+            )
+            self.encoding_actions.append(action)
+
+        self.newline_actions: list[QAction] = []
+        for label, newline in (
+            (self.tr("Convert to Unix LF"), "\n"),
+            (self.tr("Convert to Windows CRLF"), "\r\n"),
+            (self.tr("Convert to Mac CR"), "\r"),
+        ):
+            action = QAction(label, self)
+            action.triggered.connect(
+                lambda checked=False, selected=newline: self.set_document_newline(
+                    selected
+                )
+            )
+            self.newline_actions.append(action)
 
         self.export_pdf_action = QAction(self.tr("Export PDF..."), self)
         self.export_pdf_action.triggered.connect(self.export_pdf)
@@ -1126,6 +1251,15 @@ class MainWindow(QMainWindow):
         self._ctx_delete = QAction(self.tr("Delete"), self)
         self._ctx_delete.triggered.connect(self._tab_ctx_delete)
 
+        self._ctx_pin = QAction(self.tr("Pin tab"), self)
+        self._ctx_pin.setCheckable(True)
+        self._ctx_pin.triggered.connect(self._tab_ctx_toggle_pin)
+
+        self._ctx_close_unchanged = QAction(self.tr("Close all unchanged"), self)
+        self._ctx_close_unchanged.triggered.connect(
+            self._tab_ctx_close_unchanged
+        )
+
         self._tab_context_icon_actions = (
             ("_ctx_close", "close-tab"),
             ("_ctx_close_others", "close-others"),
@@ -1140,6 +1274,8 @@ class MainWindow(QMainWindow):
             ("_ctx_copy", "copy"),
             ("_ctx_copy_path", "copy-path"),
             ("_ctx_delete", "delete"),
+            ("_ctx_pin", "pin"),
+            ("_ctx_close_unchanged", "close-unchanged"),
         )
         self._refresh_tab_context_icons()
 
@@ -1165,6 +1301,9 @@ class MainWindow(QMainWindow):
             self._ctx_delete,
         ):
             self.tab_context_menu.addAction(action)
+        self.tab_context_menu.addSeparator()
+        self.tab_context_menu.addAction(self._ctx_pin)
+        self.tab_context_menu.addAction(self._ctx_close_unchanged)
 
         tab_bar = self.tabs.tabBar()
         tab_bar.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -1206,6 +1345,11 @@ class MainWindow(QMainWindow):
         self._ctx_copy.setEnabled(has_doc)
         self._ctx_copy_path.setEnabled(has_path)
         self._ctx_delete.setEnabled(has_path)
+        pinned = bool(metadata.pinned) if metadata is not None else False
+        self._ctx_pin.setChecked(pinned)
+        self._ctx_pin.setText(self.tr("Unpin tab") if pinned else self.tr("Pin tab"))
+        self._ctx_pin.setEnabled(has_doc)
+        self._ctx_close_unchanged.setEnabled(count > 0)
 
     def _current_context_metadata(self) -> DocumentTab | None:
         if self._context_tab_index < 0:
@@ -1225,23 +1369,48 @@ class MainWindow(QMainWindow):
         for candidate in range(self.tabs.count() - 1, -1, -1):
             if self.tabs.widget(candidate) is target:
                 continue
+            if self._documents[self.tabs.widget(candidate)].pinned:
+                continue
             if not self.close_tab(candidate):
                 break
         if self.tabs.indexOf(target) >= 0:
             self.tabs.setCurrentWidget(target)
 
     def _tab_ctx_close_all(self) -> None:
-        while self.tabs.count() > 1:
-            if not self.close_tab(self.tabs.count() - 1):
+        for candidate in range(self.tabs.count() - 1, -1, -1):
+            editor = self.tabs.widget(candidate)
+            if self._documents[editor].pinned:
+                continue
+            if not self.close_tab(candidate):
                 return
-        if self.tabs.count():
-            self.close_tab(0)
+
+    def _tab_ctx_close_unchanged(self) -> None:
+        for candidate in range(self.tabs.count() - 1, -1, -1):
+            editor = self.tabs.widget(candidate)
+            metadata = self._documents[editor]
+            if metadata.pinned or metadata.modified:
+                continue
+            if not self.close_tab(candidate):
+                return
+
+    def _tab_ctx_toggle_pin(self) -> None:
+        if self._context_tab_index < 0:
+            return
+        editor = self.tabs.widget(self._context_tab_index)
+        metadata = self._documents.get(editor)
+        if metadata is None:
+            return
+        metadata.pinned = not metadata.pinned
+        self._refresh_tab_label(editor)
+        self._schedule_session_save()
 
     def _tab_ctx_close_left(self) -> None:
         index = self._context_tab_index
         if index < 0:
             return
         for candidate in range(index - 1, -1, -1):
+            if self._documents[self.tabs.widget(candidate)].pinned:
+                continue
             if not self.close_tab(candidate):
                 break
 
@@ -1250,7 +1419,10 @@ class MainWindow(QMainWindow):
         if index < 0:
             return
         while self.tabs.count() > index + 1:
-            if not self.close_tab(index + 1):
+            candidate = index + 1
+            if self._documents[self.tabs.widget(candidate)].pinned:
+                break
+            if not self.close_tab(candidate):
                 break
 
     def _tab_ctx_save(self) -> None:
@@ -1341,7 +1513,10 @@ class MainWindow(QMainWindow):
         self.file_menu.addMenu(self.recent_menu)
         self.file_menu.addAction(self.save_action)
         self.file_menu.addAction(self.save_as_action)
+        self.file_menu.addAction(self.save_copy_action)
+        self.file_menu.addAction(self.save_encoding_action)
         self.file_menu.addSeparator()
+        self.file_menu.addAction(self.reload_action)
         self.file_menu.addAction(self.export_pdf_action)
         self.file_menu.addSeparator()
         self.file_menu.addAction(self.quit_action)
@@ -1393,6 +1568,18 @@ class MainWindow(QMainWindow):
         self.theme_menu.addAction(self.system_theme_action)
         self.theme_menu.addAction(self.light_theme_action)
         self.theme_menu.addAction(self.dark_theme_action)
+
+        self.encoding_menu = self.menuBar().addMenu(self.tr("Encoding"))
+        self.encoding_convert_menu = self.encoding_menu.addMenu(
+            self.tr("Convert")
+        )
+        for action in self.encoding_actions:
+            self.encoding_convert_menu.addAction(action)
+        self.newline_convert_menu = self.encoding_menu.addMenu(
+            self.tr("Convert line endings")
+        )
+        for action in self.newline_actions:
+            self.newline_convert_menu.addAction(action)
 
         self.tools_menu = self.menuBar().addMenu(self.tr("Tools"))
         self.synonyms_action = QAction(self.tr("Synonyms..."), self)
@@ -1758,6 +1945,215 @@ class MainWindow(QMainWindow):
         )
         self.tabs.tabBar().setMaximumHeight(26)
 
+    @staticmethod
+    def _disk_signature(path: Path | None) -> tuple[int | None, int | None]:
+        if path is None:
+            return None, None
+        try:
+            stat = path.stat()
+        except OSError:
+            return None, None
+        return stat.st_mtime_ns, stat.st_size
+
+    def _set_disk_signature(self, metadata: DocumentTab) -> None:
+        metadata.disk_mtime_ns, metadata.disk_size = self._disk_signature(
+            metadata.path
+        )
+
+    def set_document_encoding(self, encoding: str) -> None:
+        """Change the encoding used for the next save without rewriting now."""
+        metadata = self.current_document()
+        metadata.encoding = encoding
+        metadata.modified = True
+        self._refresh_tab_label(self.editor)
+        self._update_encoding_label()
+        self._schedule_session_save()
+        self.statusBar().showMessage(self.tr("Encoding changed: {encoding}").format(encoding=encoding))
+
+    def set_document_newline(self, newline: str) -> None:
+        """Change the line-ending style used for the next save."""
+        metadata = self.current_document()
+        metadata.newline = newline
+        metadata.modified = True
+        self._refresh_tab_label(self.editor)
+        self._update_encoding_label()
+        self._schedule_session_save()
+        self.statusBar().showMessage(
+            self.tr("Line endings changed: {newline}").format(
+                newline=self._newline_label(newline)
+            )
+        )
+
+    def _write_current_file(self, path: Path, codec: str, newline: str) -> str:
+        if detect_file_type(path) == "chordpages":
+            document = ChordPagesDocument(text=self.editor.text())
+            write_text_file(path, document.to_mchord(), codec, newline)
+            return "chordpages"
+        write_text_file(path, self.editor.text(), codec, newline)
+        return detect_file_type(path)
+
+    def save_document_with_encoding(self) -> None:
+        dialog = SaveEncodingDialog(self)
+        if dialog.exec() != SaveEncodingDialog.DialogCode.Accepted:
+            return
+        codec = dialog.selected_codec()
+        newline = dialog.selected_newline()
+        path_text, _ = QFileDialog.getSaveFileName(
+            self,
+            self.tr("Save Encoding As"),
+            self._file_dialog_directory(),
+            self.tr(
+                "Text Files (*.txt);;"
+                "ChordPro Files (*.pro *.cho *.chord *.chordpro);;"
+                "ChordPages Documents (*.mchord);;"
+                "All Files (*)"
+            ),
+        )
+        if not path_text:
+            return
+        path = Path(path_text)
+        if path.suffix == "":
+            path = path.with_suffix(".txt")
+        try:
+            file_type = self._write_current_file(path, codec, newline)
+        except OSError as exc:
+            QMessageBox.critical(self, self.tr("Save Failed"), str(exc))
+            return
+        metadata = self.current_document()
+        metadata.path = path.resolve(strict=False)
+        metadata.encoding = codec
+        metadata.newline = newline
+        metadata.file_type = file_type
+        metadata.modified = False
+        self.current_path = metadata.path
+        self._set_disk_signature(metadata)
+        self._persist_file_view_settings(metadata)
+        self._refresh_tab_label(self.editor)
+        self._update_encoding_label()
+        self.settings.remember_file(path)
+        self.settings.sync()
+        self._rebuild_recent_files_menu()
+        self._schedule_session_save()
+        self._update_window_title()
+
+    def save_copy_as(self) -> None:
+        path_text, _ = QFileDialog.getSaveFileName(
+            self,
+            self.tr("Save a Copy As"),
+            self._file_dialog_directory(),
+            self.tr("All Files (*)"),
+        )
+        if not path_text:
+            return
+        path = Path(path_text)
+        metadata = self.current_document()
+        try:
+            self._write_current_file(
+                path,
+                metadata.encoding or DEFAULT_ENCODING,
+                metadata.newline or DEFAULT_NEWLINE,
+            )
+        except OSError as exc:
+            QMessageBox.critical(self, self.tr("Save Failed"), str(exc))
+            return
+        self.statusBar().showMessage(self.tr("Copy saved: {path}").format(path=path))
+
+    def reload_current_from_disk(self) -> None:
+        metadata = self.current_document()
+        if metadata.path is None or not metadata.path.is_file():
+            return
+        if metadata.modified:
+            reply = QMessageBox.question(
+                self,
+                self.tr("Reload from Disk"),
+                self.tr(
+                    "This file has been modified. Reload it and lose the "
+                    "changes made in ChordPages?"
+                ),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if reply != QMessageBox.StandardButton.Yes:
+                return
+        self._reload_editor_from_disk(self.editor, confirm=False)
+
+    def _reload_editor_from_disk(self, editor: PageEditor, *, confirm: bool) -> None:
+        metadata = self._documents.get(editor)
+        if metadata is None or metadata.path is None or not metadata.path.is_file():
+            return
+        if confirm and metadata.modified:
+            reply = QMessageBox.question(
+                self,
+                self.tr("Reload from Disk"),
+                self.tr(
+                    "The file was changed by another program. Reload it "
+                    "from disk?"
+                ),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if reply != QMessageBox.StandardButton.Yes:
+                self._set_disk_signature(metadata)
+                return
+        try:
+            file_info = read_text_file(metadata.path)
+        except OSError as exc:
+            QMessageBox.critical(self, self.tr("Reload Failed"), str(exc))
+            return
+        text = (
+            ChordPagesDocument.from_mchord(file_info.text).text
+            if file_info.file_type == "chordpages"
+            else file_info.text
+        )
+        self._set_tab_text_without_session(editor, text)
+        metadata.encoding = file_info.encoding
+        metadata.newline = file_info.newline
+        metadata.file_type = file_info.file_type
+        metadata.modified = False
+        self._set_disk_signature(metadata)
+        self._refresh_tab_label(editor)
+        if editor is self.editor:
+            self._update_encoding_label()
+            self._update_window_title()
+        self._schedule_session_save()
+        self.statusBar().showMessage(
+            self.tr("Reloaded from disk: {path}").format(path=metadata.path)
+        )
+
+    def _check_external_changes(self) -> None:
+        if not self.isVisible():
+            return
+        for editor, metadata in list(self._documents.items()):
+            path = metadata.path
+            if path is None or not path.is_file():
+                continue
+            try:
+                stat = path.stat()
+            except OSError:
+                continue
+            if (
+                metadata.disk_mtime_ns == stat.st_mtime_ns
+                and metadata.disk_size == stat.st_size
+            ):
+                continue
+            reply = QMessageBox.question(
+                self,
+                self.tr("File changed on disk"),
+                self.tr(
+                    '"{name}" was modified by another program. Reload it?'
+                ).format(name=path.name),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if reply == QMessageBox.StandardButton.Yes:
+                self._reload_editor_from_disk(editor, confirm=False)
+            else:
+                metadata.disk_mtime_ns = stat.st_mtime_ns
+                metadata.disk_size = stat.st_size
+                metadata.modified = True
+                self._refresh_tab_label(editor)
+                self._schedule_session_save()
+
     def _update_encoding_label(self) -> None:
         """Show the current document's encoding and line-ending style."""
         if not hasattr(self, "encoding_label"):
@@ -1785,8 +2181,12 @@ class MainWindow(QMainWindow):
             action = self.recent_menu.addAction(self.tr("No recent files"))
             action.setEnabled(False)
             return
+        show_full_path = self.settings.recent_show_full_path()
         for path in recent_files:
-            action = QAction(path.name, self)
+            action = QAction(
+                str(path) if show_full_path else path.name,
+                self,
+            )
             action.setToolTip(str(path))
             action.triggered.connect(
                 lambda checked=False, recent_path=path: self._open_recent_path(
@@ -1794,12 +2194,22 @@ class MainWindow(QMainWindow):
                 )
             )
             self.recent_menu.addAction(action)
-            path_action = QAction(
-                self.tr("Path: {path}").format(path=path),
-                self,
-            )
-            path_action.setEnabled(False)
-            self.recent_menu.addAction(path_action)
+            if not show_full_path:
+                path_action = QAction(
+                    self.tr("Path: {path}").format(path=path),
+                    self,
+                )
+                path_action.setEnabled(False)
+                self.recent_menu.addAction(path_action)
+        self.recent_menu.addSeparator()
+        clear_action = QAction(self.tr("Clear recent files"), self)
+        clear_action.triggered.connect(self._clear_recent_files)
+        self.recent_menu.addAction(clear_action)
+
+    def _clear_recent_files(self) -> None:
+        self.settings.set_recent_files([])
+        self.settings.sync()
+        self._rebuild_recent_files_menu()
 
     def _open_recent_path(self, path: Path) -> None:
         if not path.is_file():
@@ -1923,6 +2333,12 @@ class MainWindow(QMainWindow):
         self.export_pdf_action.setText(self.tr("Export PDF..."))
         self.quit_action.setText(self.tr("Quit"))
         self.preferences_action.setText(self.tr("Preferences..."))
+        self.reload_action.setText(self.tr("Reload from Disk"))
+        self.save_copy_action.setText(self.tr("Save a Copy As..."))
+        self.save_encoding_action.setText(self.tr("Save Encoding As..."))
+        self.encoding_menu.setTitle(self.tr("Encoding"))
+        self.encoding_convert_menu.setTitle(self.tr("Convert"))
+        self.newline_convert_menu.setTitle(self.tr("Convert line endings"))
         self.undo_action.setText(self.tr("Undo"))
         self.redo_action.setText(self.tr("Redo"))
         self.cut_action.setText(self.tr("Cut"))
@@ -1943,6 +2359,27 @@ class MainWindow(QMainWindow):
         self.light_theme_action.setText(self.tr("Light"))
         self.dark_theme_action.setText(self.tr("Dark"))
 
+        for action, label in zip(
+            self.encoding_actions,
+            (
+                "Convert to UTF-8",
+                "Convert to UTF-8 with BOM",
+                "Convert to UTF-16 LE",
+                "Convert to UTF-16 BE",
+                "Convert to ANSI (Windows-1252)",
+                "Convert to ISO-8859-1",
+            ),
+        ):
+            action.setText(self.tr(label))
+        for action, label in zip(
+            self.newline_actions,
+            (
+                "Convert to Unix LF",
+                "Convert to Windows CRLF",
+                "Convert to Mac CR",
+            ),
+        ):
+            action.setText(self.tr(label))
         self.file_menu.setTitle(self.tr("File"))
         self.edit_menu.setTitle(self.tr("Edit"))
         self.options_menu.setTitle(self.tr("Options"))
