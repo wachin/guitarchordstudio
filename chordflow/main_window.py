@@ -253,6 +253,7 @@ class TextScrollerApp(QMainWindow):
         layout.setSpacing(4)
 
         self.tab_widget = QTabWidget()
+        self._apply_tab_style()
         self.tab_widget.setTabsClosable(True)
         self.tab_widget.tabCloseRequested.connect(self.close_tab)
         layout.addWidget(self.tab_widget)
@@ -314,8 +315,11 @@ class TextScrollerApp(QMainWindow):
         self.tab_widget.currentChanged.connect(self._refresh_search_highlights)
         self.setAcceptDrops(True)
 
-    def _search_is_dark(self) -> bool:
+    def _is_dark_theme(self) -> bool:
         return effective_theme(QApplication.instance()) == THEME_DARK
+
+    def _search_is_dark(self) -> bool:
+        return self._is_dark_theme()
 
     def _search_icon_button(
         self,
@@ -776,6 +780,48 @@ class TextScrollerApp(QMainWindow):
         self.update_window_title()
         if hasattr(self, "_session_timer") and not self._restoring_session:
             self._schedule_session_save()
+
+    def _apply_tab_style(self) -> None:
+        """Give the active tab a distinct color and an accent underline."""
+        if not hasattr(self, "tab_widget"):
+            return
+        if self._is_dark_theme():
+            inactive_background = "#181a1b"
+            inactive_text = "#f1f3f4"
+            active_background = "#2b2d31"
+            active_text = "#ffffff"
+            border = "#3c4043"
+            accent = "#3d8bfd"
+        else:
+            inactive_background = "#e9edf2"
+            inactive_text = "#1f2328"
+            active_background = "#ffffff"
+            active_text = "#1769d1"
+            border = "#c9d1d9"
+            accent = "#1769d1"
+        self.tab_widget.setStyleSheet(
+            f"""
+            QTabBar::tab {{
+                background-color: {inactive_background};
+                color: {inactive_text};
+                padding: 1px 9px;
+                min-height: 14px;
+                max-height: 18px;
+                border: 1px solid {border};
+                border-bottom: 2px solid transparent;
+            }}
+            QTabBar::tab:selected {{
+                background-color: {active_background};
+                color: {active_text};
+                border-bottom: 2px solid {accent};
+            }}
+            QTabBar::close-button {{
+                width: 14px;
+                height: 14px;
+            }}
+            """
+        )
+        self.tab_widget.tabBar().setMaximumHeight(26)
 
     def on_text_changed(self):
         self._schedule_session_save()
@@ -2395,6 +2441,7 @@ class TextScrollerApp(QMainWindow):
         app = QApplication.instance()
         if isinstance(app, QApplication):
             apply_theme(app, self.theme)
+        self._apply_tab_style()
         self._sync_theme_actions()
         self._refresh_tab_context_icons()
         self._refresh_search_icons()

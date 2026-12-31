@@ -56,7 +56,7 @@ baseline rather than assertions that must never change.
   menu are covered. See
   `libs/pyqt6-linguistic-tools/docs/translations.md`.
 - Current toolkit fast suite: 318 passed, 12 skipped, 50 deselected; mypy clean
-  in 37 source files. ChordPages is at 227 tests and ChordFlow at 197. The main
+  in 37 source files. ChordPages is at 227 tests and ChordFlow at 198. The main
   screenshot is `libs/pyqt6-linguistic-tools/images/01-pyqt6-linguistic-tools.png`.
 - The dialog is now a normal modeless window with minimize/maximize/close,
   corner resizing, a screen-aware initial size and remembered geometry in
@@ -78,6 +78,8 @@ baseline rather than assertions that must never change.
 - ChordFlow remembers its window position/size via base64 `saveGeometry()`
   data in `settings.json`, with a 690×583 default matching the reference
   screenshot and screen-bounds clamping.
+- ChordFlow tabs now use the same compact theme-aware style as ChordPages,
+  including the colored active tab, accent underline and tab-bar height.
 - ChordFlow now has a compact Kate-inspired find/replace bar with its own SVG
   icons. `Ctrl+F` shows the find row, `Ctrl+R` adds the replace row and
   `Ctrl+Shift+R` reloads from disk. The bar sits above the thin scroll-speed
@@ -254,7 +256,7 @@ locally are now verified on Linux:
   and is loaded with `load_bundled_dictionary_catalog()`. Its generator moved
   to `libs/pyqt6-linguistic-tools/tools/fetch-dict-list.py`; the top-level
   `dictionaries.json` and `tools/fetch-dict-list.py` were removed.
-- Validation at this checkpoint: ChordFlow suite 197 passed; ChordPages suite
+- Validation at this checkpoint: ChordFlow suite 198 passed; ChordPages suite
   227 passed; toolkit fast suite 318 passed, 12 skipped, 50 deselected; toolkit
   `mypy` clean in 36 source files. The ChordPages suite no longer depends on
   the host locale: `chordpages/tests/conftest.py` installs the
