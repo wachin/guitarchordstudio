@@ -28,6 +28,11 @@
       <source>Technologies used: Python 3, PyQt6, Qt 6, and pyqt6-linguistic-tools (Spylls and PyThes).</source>
       <translation>Tecnologías usadas: Python 3, PyQt6, Qt 6 y pyqt6-linguistic-tools (Spylls y PyThes).</translation>
     </message>
+    <message>
+      <location filename="../chordpages/ui/about_dialog.py" line="120" />
+      <source>Inspired by Notepad++ (session, file workflows and tab menu) and Kate/KTextEditor (find and replace bar). Full credits are in the project README.</source>
+      <translation>Inspirado por Notepad++ (sesión, flujo de archivos y menú de pestañas) y Kate/KTextEditor (barra de buscar y sustituir). Los créditos completos están en el README del proyecto.</translation>
+    </message>
   </context>
   <context>
     <name>FindInFilesDialog</name>

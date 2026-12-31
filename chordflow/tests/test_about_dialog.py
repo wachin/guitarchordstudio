@@ -45,6 +45,10 @@ def test_about_dialog_has_icon_description_and_technologies(qtbot):
         assert "chords" in description.text()
         labels = [label.text() for label in dialog.findChildren(QLabel)]
         assert any("Technologies used" in text for text in labels)
+        credits = dialog.findChild(QLabel, "aboutCredits")
+        assert credits is not None
+        assert "Notepad++" in credits.text()
+        assert "Kate/KTextEditor" in credits.text()
         assert any("#0969da" in text for text in labels)
     finally:
         dialog.close()

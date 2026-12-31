@@ -425,22 +425,43 @@ python3 -m chordpages
 ## Notepad++ inspiration and credit
 
 ChordPages and ChordFlow borrow several user-facing ideas from
-[Notepad++](https://notepad-plus-plus.org/), especially its automatic session
-and file-change behavior:
+[Notepad++](https://notepad-plus-plus.org/):
 
-- automatic document backups every 7 seconds;
+- automatic document/session snapshots every 7 seconds;
 - restoration of modified saved tabs;
 - restoration of untitled tabs;
 - reopening of clean saved files;
 - no recovery-confirmation dialog;
 - Reload from Disk and detection of files changed by other programs;
-- encoding/line-ending conversion, pinned tabs, recent-file settings and
-  Save a Copy As.
+- encoding and line-ending conversion, Save Encoding As and Save a Copy As;
+- tab context menus with close others/all/left/right, Close All Unchanged,
+  Save, Save As, Save All, Rename, Open Containing Folder, Copy Path, Delete
+  and Pin/Unpin Tab;
+- configurable recent-file settings;
+- command-line options modeled on Notepad++'s `-nosession`, `-ro`, `-n` and
+  `-c` flags: `--nosession`, `--readonly`, `--line` and `--column`.
 
-The implementation is an independent PyQt6 adaptation; Notepad++ is GPLv3 and
-its source was used as behavioral reference only. The backup/session algorithm
-is documented in `PowerEditor/src/ScintillaComponent/Buffer.cpp`, and the
-restore path in `PowerEditor/src/NppIO.cpp` in the Notepad++ source tree.
+The implementation is an independent PyQt6 adaptation; Notepad++ is GPLv3
+(with its published clarifications and exceptions), and its source was used as
+behavioral reference only. Relevant reference points in the Notepad++ source
+tree include `PowerEditor/src/ScintillaComponent/Buffer.cpp`,
+`PowerEditor/src/NppIO.cpp`, `PowerEditor/src/tabContextMenu_example.xml`,
+`PowerEditor/src/NppNotification.cpp`, `PowerEditor/src/winmain.cpp` and
+`PowerEditor/src/Notepad_plus.rc`.
+
+## Kate / KTextEditor inspiration and credit
+
+The compact bottom Find/Replace bars in ChordFlow and ChordPages are modeled
+on the search and replace bars of KDE [Kate](https://kate-editor.org/) and its
+KTextEditor framework. The Linux desktop metadata layout also follows Kate's
+`apps/kate/data/org.kde.kate.desktop` and `org.kde.kate.appdata.xml` as a
+packaging reference.
+
+The PyQt6 implementation, labels and all search-bar SVG icons are original
+work; no Kate or KTextEditor code or icon assets are bundled. Reference points
+in KDE sources include `src/search/katesearchbar.cpp`,
+`src/search/searchbarincremental.ui` and `src/search/searchbarpower.ui` from
+KTextEditor, plus Kate's desktop and AppStream metadata files.
 
 ## Command-line options
 

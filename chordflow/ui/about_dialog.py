@@ -106,6 +106,20 @@ class AboutDialog(QDialog):
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
 
+        credits = QLabel(
+            self.tr(
+                "Inspired by Notepad++ (session, file workflows and tab menu) "
+                "and Kate/KTextEditor (find and replace bar). Full credits are "
+                "in the project README."
+            ),
+            text_panel,
+        )
+        credits.setObjectName("aboutCredits")
+        credits.setWordWrap(True)
+        credits.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+
         text_layout.addWidget(title)
         text_layout.addWidget(version)
         text_layout.addWidget(description)
@@ -113,6 +127,7 @@ class AboutDialog(QDialog):
         text_layout.addWidget(details)
         text_layout.addSpacing(6)
         text_layout.addWidget(technologies)
+        text_layout.addWidget(credits)
         text_layout.addStretch(1)
 
         body = QHBoxLayout()

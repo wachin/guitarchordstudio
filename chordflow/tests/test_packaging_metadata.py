@@ -130,6 +130,9 @@ def test_python_package_installs_both_applications():
     assert "override_dh_auto_test" in rules
     assert "desktop-file-utils" in control
     assert "python3-pyqt6.qtsvg" in control
+    assert "README.md" in (ROOT / "debian" / "docs").read_text(
+        encoding="utf-8"
+    )
     assert "hunspell" in depends
     assert "mythes" in depends
     for package in (
