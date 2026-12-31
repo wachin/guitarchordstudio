@@ -31,6 +31,9 @@ All notable changes to GuitarChordStudio are documented in this file.
   search-bar and Linux metadata inspiration.
 - Added the Ksnip tab-context-menu guide under `docs/reference/ksnip/` as
   repository-only reference documentation, excluded from application packages.
+- Added the Notepad++ v8.9.9.1 feature adaptation guide under
+  `docs/reference/notepad-plus-plus/` as repository-only reference
+  documentation, also excluded from application packages.
 
 ## [0.2.0] - 2026-12-31
 

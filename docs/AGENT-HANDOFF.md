@@ -119,6 +119,9 @@ baseline rather than assertions that must never change.
 - The Ksnip tab-context-menu adaptation guide is stored at
   `docs/reference/ksnip/AI_AGENT_GUIDE_tab_context_menu.md` as repository-only
   reference material. Do not include reference guides in application packages.
+- The Notepad++-inspired session/file/tab/CLI guide is stored at
+  `docs/reference/notepad-plus-plus/AI_AGENT_GUIDE_notepadpp_features.md`;
+  keep it repository-only and out of application packages.
 - ChordPages now uses Notepad++-style automatic session restore: the session
   manifest and dirty/untitled backups are restored on startup without a recovery
   dialog, while clean saved tabs reopen from disk.

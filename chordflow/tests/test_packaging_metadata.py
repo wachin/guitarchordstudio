@@ -146,15 +146,21 @@ def test_python_package_installs_both_applications():
         assert package in depends
 
 
-def test_ksnip_reference_guide_stays_out_of_packages():
-    guide = (
+def test_reference_guides_stay_out_of_packages():
+    guides = (
         ROOT
         / "docs"
         / "reference"
         / "ksnip"
-        / "AI_AGENT_GUIDE_tab_context_menu.md"
+        / "AI_AGENT_GUIDE_tab_context_menu.md",
+        ROOT
+        / "docs"
+        / "reference"
+        / "notepad-plus-plus"
+        / "AI_AGENT_GUIDE_notepadpp_features.md",
     )
-    assert guide.is_file()
+    for guide in guides:
+        assert guide.is_file()
 
     install_sources = {
         line.split()[0]
@@ -188,7 +194,8 @@ def test_ksnip_reference_guide_stays_out_of_packages():
     )
 
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert str(guide.relative_to(ROOT)) in readme
+    for guide in guides:
+        assert str(guide.relative_to(ROOT)) in readme
 
 
 @pytest.mark.skipif(

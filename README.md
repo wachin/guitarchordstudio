@@ -460,6 +460,12 @@ tree include `PowerEditor/src/ScintillaComponent/Buffer.cpp`,
 `PowerEditor/src/NppNotification.cpp`, `PowerEditor/src/winmain.cpp` and
 `PowerEditor/src/Notepad_plus.rc`.
 
+The [Notepad++ feature adaptation
+guide](https://github.com/wachin/guitarchordstudio/blob/main/docs/reference/notepad-plus-plus/AI_AGENT_GUIDE_notepadpp_features.md)
+documents these behaviors, their source references and independent PyQt6
+patterns. Like the Ksnip guide, it is kept in the repository for consultation
+and is not included in the packaged applications.
+
 ## Kate / KTextEditor inspiration and credit
 
 The compact bottom Find/Replace bars in ChordFlow and ChordPages are modeled
