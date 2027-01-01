@@ -38,7 +38,7 @@ include = [
 exclude = ["chordflow.tests*", "chordpages.tests*", "spylls.tests*"]
 
 [tool.setuptools.package-data]
-chordflow = ["dicts/**/*.aff", "dicts/**/*.dic", "dicts/**/*.dat", "dicts/**/*.idx", "assets/*.svg", "assets/toolbar/*.svg"]
+chordflow = ["assets/*.svg", "assets/toolbar/*.svg"]
 chordpages = ["assets/*.svg", "assets/toolbar/*.svg"]
 "pyqt6_linguistic_tools" = ["data/*.json", "translations/*.qm", "translations/*.ts"]
 "spylls.hunspell" = ["data/**/*.aff", "data/**/*.dic", "data/**/README*"]

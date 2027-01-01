@@ -123,6 +123,10 @@ def test_python_package_installs_both_applications():
         "share/chordflow/resources"
         not in data["tool"]["setuptools"]["data-files"]
     )
+    assert not any(
+        pattern.startswith("dicts/")
+        for pattern in data["tool"]["setuptools"]["package-data"]["chordflow"]
+    )
     rules = (ROOT / "debian" / "rules").read_text(encoding="utf-8")
     control = (ROOT / "debian" / "control").read_text(encoding="utf-8")
     depends = control.split("Depends:", 1)[1].split("Description:", 1)[0]
@@ -196,6 +200,14 @@ def test_reference_guides_stay_out_of_packages():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     for guide in guides:
         assert str(guide.relative_to(ROOT)) in readme
+
+
+def test_legacy_dictionary_duplicates_and_tools_are_removed():
+    assert (ROOT / "resources" / "dicts").is_dir()
+    assert not (ROOT / "dicts").exists()
+    assert not (ROOT / "resources" / "hunspell").exists()
+    assert not (ROOT / "tools").exists()
+    assert (ROOT / "guitarchordstudio_paths.py").is_file()
 
 
 @pytest.mark.skipif(

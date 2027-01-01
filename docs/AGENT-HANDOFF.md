@@ -122,6 +122,9 @@ baseline rather than assertions that must never change.
 - The Notepad++-inspired session/file/tab/CLI guide is stored at
   `docs/reference/notepad-plus-plus/AI_AGENT_GUIDE_notepadpp_features.md`;
   keep it repository-only and out of application packages.
+- Legacy cleanup removed `resources/hunspell/libhunspell.dll`, the duplicate
+  top-level `dicts/` copy and the obsolete `tools/` dictionary packaging
+  workflow. `resources/dicts/` and `guitarchordstudio_paths.py` remain active.
 - ChordPages now uses Notepad++-style automatic session restore: the session
   manifest and dirty/untitled backups are restored on startup without a recovery
   dialog, while clean saved tabs reopen from disk.

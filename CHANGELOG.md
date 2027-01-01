@@ -34,6 +34,9 @@ All notable changes to GuitarChordStudio are documented in this file.
 - Added the Notepad++ v8.9.9.1 feature adaptation guide under
   `docs/reference/notepad-plus-plus/` as repository-only reference
   documentation, also excluded from application packages.
+- Removed the unused native Hunspell Windows DLL, the duplicate top-level
+  `dicts/` corpus and the broken top-level dictionary packaging script;
+  `resources/dicts/` remains the active bundled dictionary corpus.
 
 ## [0.2.0] - 2026-12-31
 
