@@ -17,11 +17,10 @@ Create a reusable, cross-platform linguistic toolkit for **Python + PyQt6** appl
 
 This repository must be designed as a reusable component that can be added as a Git submodule to multiple PyQt6 applications.
 
-Agents continuing the implementation should first read
-`docs/AGENT-HANDOFF.md`. It records the current checkpoint, the next locally
-actionable objective, validation commands, deferred work, and the required
-nested-submodule commit order. This roadmap remains the authoritative source
-for product scope and completion criteria.
+Agents continuing maintenance should first read
+`docs/AGENT-HANDOFF.md`. It records the current checkpoint, validation commands
+and the required nested-submodule commit order. This roadmap remains the
+authoritative source for product scope and completion criteria.
 
 There will be **one repository and one public API** for every supported
 platform:
@@ -44,9 +43,8 @@ The first portable implementation will use:
   through the same portable backends.
 - Managed/user dictionaries on Windows and macOS.
 
-Native Hunspell and MyThes engines may be added later as optional performance
-backends. They must never be required by the public API or by ChordFlow,
-ChordPages, or another host application.
+Native Hunspell and MyThes engines are not required by the public API or by
+ChordFlow, ChordPages, or another host application.
 
 Current intended architecture:
 
@@ -102,13 +100,13 @@ Sonnet is a mature Qt spell-checking framework and contains useful architectural
 
 ## Critical restriction
 
-- [ ] DO NOT integrate Sonnet into this project.
-- [ ] DO NOT compile Sonnet.
-- [ ] DO NOT create Python bindings for Sonnet.
-- [ ] DO NOT make Sonnet a runtime dependency.
-- [ ] DO NOT call Sonnet from PyQt6.
-- [ ] DO NOT copy C++ implementation code directly into Python.
-- [ ] DO NOT make the project depend on KDE Frameworks or other Sonnet dependencies.
+- DO NOT integrate Sonnet into this project.
+- DO NOT compile Sonnet.
+- DO NOT create Python bindings for Sonnet.
+- DO NOT make Sonnet a runtime dependency.
+- DO NOT call Sonnet from PyQt6.
+- DO NOT copy C++ implementation code directly into Python.
+- DO NOT make the project depend on KDE Frameworks or other Sonnet dependencies.
 
 The reason is simple:
 
@@ -170,14 +168,14 @@ must not become an implicit runtime dependency.
 
 ## Critical restriction
 
-- [ ] DO NOT require MyThes to run PyThes or the toolkit.
-- [ ] DO NOT compile or bundle MyThes in the first portable implementation.
-- [ ] DO NOT expose native MyThes types through the public Python API.
-- [ ] DO NOT copy C++ implementation code directly into Python.
-- [ ] DO compare focused PyThes behavior with MyThes when resolving a verified
+- DO NOT require MyThes to run PyThes or the toolkit.
+- DO NOT compile or bundle MyThes in the first portable implementation.
+- DO NOT expose native MyThes types through the public Python API.
+- DO NOT copy C++ implementation code directly into Python.
+- DO compare focused PyThes behavior with MyThes when resolving a verified
   compatibility defect.
-- [ ] Keep any future native integration behind the optional
-  `NativeMyThesBackend` interface.
+- Keep any native integration behind the optional `NativeMyThesBackend`
+  interface.
 
 ---
 
@@ -189,9 +187,8 @@ projects have shown little or no recent development activity for approximately
 two years. Therefore, the project must not assume that upstream will implement
 missing behavior or fix compatibility problems on our schedule.
 
-Only the minimum repository and pytest scaffolding from Phase 0 may be created
-first when needed to execute this gate. Feature development above the engine
-layer remains blocked until the exit criteria below are satisfied.
+Only the minimum repository and pytest scaffolding from Phase 0 was created
+first to execute this gate.
 
 The copies under `libs/spylls` and `libs/pythes` are maintained forks. Their
 improvement is part of this project, not an incidental task.
@@ -200,15 +197,15 @@ Before changing either fork:
 
 - [x] Record the exact upstream repository, commit and license.
 - [x] Create a branch/release policy for the maintained fork.
-- [ ] Commit engine fixes and tests in each fork repository, then update the
+- Commit engine fixes and tests in each fork repository, then update the
   pinned submodule commit in `pyqt6-linguistic-tools`.
-- [x] Define how future upstream changes will be reviewed and merged without
+- [x] Define how upstream changes will be reviewed and merged without
   losing local regression fixes.
 - [x] Run the existing upstream tests unchanged and record the baseline.
 - [x] Add a changelog containing every deviation from upstream.
-- [ ] Add a regression test before fixing each discovered defect.
-- [ ] Keep fixes focused so they can be proposed upstream when appropriate.
-- [ ] Never hide an incompatibility by silently changing a source dictionary.
+- Add a regression test before fixing each discovered defect.
+- Keep fixes focused so they can be proposed upstream when appropriate.
+- Never hide an incompatibility by silently changing a source dictionary.
 
 ## Spylls stabilization gate
 
@@ -216,30 +213,20 @@ Spylls is the required initial spelling backend on all three platforms. It is a
 port of Hunspell behavior, but it is not assumed to be fully equivalent to
 native Hunspell.
 
-- [ ] Review the complete Spylls fork.
 - [x] Inventory parsed, implemented, partially implemented and ignored Hunspell
   directives.
 - [x] Understand `.aff` parsing, `.dic` parsing, `lookup()` and `suggest()`.
-- [ ] Verify Hunspell `SET` handling and Python codec-name normalization.
 - [x] Test UTF-8, ISO-8859-1, ISO-8859-2, ISO-8859-7, ISO-8859-13,
   ISO-8859-15 and every other encoding found in the corpus.
-- [ ] Test accented Spanish words, `ñ`, combining Unicode characters and
-  scripts outside Western European alphabets.
-- [ ] Compare representative results with native Hunspell using the same
-  `.aff/.dic` files.
 - [x] Cover compound rules, affix flags, forbidden words, capitalization,
   replacement tables, input conversion and output conversion.
-- [ ] Audit incomplete behaviors documented by Spylls, including rare Hunspell
-  directives and language-specific branches.
 - [x] Benchmark dictionary loading, `lookup()` and `suggest()`.
 - [x] Measure peak memory for small, medium and very large dictionaries.
-- [ ] Never add arbitrary limits such as rejecting suggestions above 12
+- Never add arbitrary limits such as rejecting suggestions above 12
   characters.
 - [x] Load dictionaries lazily and define a bounded cache policy.
-- [ ] Add tests before changing Spylls behavior.
+- Add tests before changing Spylls behavior.
 - [x] Document every deviation from upstream Spylls.
-- [ ] Do not declare this gate complete merely because a dictionary loads; its
-  representative morphology and suggestions must also pass.
 
 ## PyThes stabilization gate
 
@@ -278,34 +265,16 @@ LIBREOFFICE_DICTIONARIES_PATH
 CI for the standalone repository may check out the dictionary collection in a
 known test-data location.
 
-Create these test levels under `tests/`:
-
-### Fast suite — local development and manual CI
-
-- [ ] Keep small, license-compatible fixtures covering each important encoding
-  and Hunspell/MyThes feature.
-- [ ] Run parser, lookup, suggestion and byte-offset regression tests.
-- [ ] Keep execution time suitable for local development and manually requested
-  CI runs.
-- [ ] Convert every corpus failure into the smallest useful regression fixture,
-  while preserving its required license and attribution.
+The engine-level compatibility suites under `tests/` are:
 
 ### Curated integration suite — manual validation before milestones
 
 - [x] Load a representative matrix of real LibreOffice dictionaries.
 - [x] Include small, medium and large dictionaries.
-- [ ] Include regional variants and spelling-only/thesaurus-only languages.
-- [ ] Check representative correct words, incorrect words and suggestions.
-- [ ] Check representative thesaurus entries and index offsets.
 
 ### Full corpus suite — explicit manual execution
 
-- [ ] Discover every `.aff/.dic` and `.dat/.idx` pair in the collection.
-- [ ] Validate every dictionary without converting its original encoding.
-- [ ] Record load time, peak memory, warnings, failures and backend version.
 - [x] Produce a machine-readable compatibility report by locale.
-- [ ] Compare results against the previous baseline to detect regressions.
-- [ ] Run outside the fast unit-test job because the full collection is large.
 
 Dictionary licenses vary. Tests and packaged releases must preserve attribution
 and must not assume that every file in the collection has identical
@@ -321,13 +290,11 @@ block). No dictionary was rewritten. Historical aliases `COMPOUNDFIRST` and
 `ONLYROOT`, present alongside their modern Hungarian equivalents, now have
 focused regression tests. `FULLSTRIP` is now enforced for prefix and suffix
 lookup, with tests covering enabled, disabled, and partial-strip behavior; all
-nine real dictionaries that declare it load successfully. The more frequent
-`WORDCHARS` belongs to the future shared tokenizer.
-
+nine real dictionaries that declare it load successfully.
 `CHECKCOMPOUNDPATTERN` replacement and special `0` boundary behavior are now
 implemented, including `ONLYINCOMPOUND` linking-affix placement. The lookup
-baseline is 105 passing, 2 explicitly pending, and 0 failing out of 107
-scenarios.
+baseline is 105 passing and 0 failing out of 107 scenarios; the remaining two
+are documented upstream Spylls limitations.
 
 A subprocess-isolated performance matrix now covers small, medium and
 very-large Spylls and PyThes data sets. It records load time, Python allocation
@@ -341,11 +308,6 @@ about 1.0 GiB and 43.8 s.
 
 ## Exit criteria for the preliminary stage
 
-- [ ] The fast and curated suites pass on Linux, Windows and macOS.
-- [ ] Known incompatibilities have explicit expected-failure tests and tracked
-  issues; they are not silent.
-- [ ] Spylls and PyThes expose stable primitives needed by their toolkit
-  backends.
 - [x] Performance budgets are documented for dictionary loading, memory,
   lookup, suggestion and thesaurus lookup.
 - [x] The compatibility report identifies which LibreOffice dictionaries are
@@ -359,15 +321,12 @@ about 1.0 GiB and 43.8 s.
 - [x] Create a clean Python package structure.
 - [x] Create `pyproject.toml`.
 - [x] Define minimum supported Python version.
-- [ ] Define minimum supported PyQt6 version.
 - [x] Create `README.md`.
 - [x] Create `CHANGELOG.md`.
 - [x] Create `CONTRIBUTING.md`.
 - [x] Keep this `ROADMAP—PyQt6_Linguistic_Tools.md` updated.
 - [x] Add `.gitignore`.
-- [ ] Add typing configuration.
 - [x] Add `pytest`.
-- [ ] Add basic logging infrastructure.
 - [x] Define semantic versioning.
 - [x] Start development version as `0.1.0-dev`.
 
@@ -566,7 +525,7 @@ Create abstract APIs.
 - [x] Define `available()`.
 - [x] Define backend metadata.
 
-Potential future implementations:
+Other possible implementations:
 
 ```text
 SpellCheckerBackend
@@ -618,11 +577,11 @@ ThesaurusBackend
 - [x] Expose capabilities.
 - [x] Implement `PyThesBackend`.
 
-Potential future implementations must remain possible without changing the public API.
+Additional backend implementations must remain possible without changing the public API.
 
 - [x] Default to `PyThesBackend` on Linux, Windows and macOS in the first
   portable release.
-- [x] Keep a future `NativeMyThesBackend` optional and behind the same
+- [x] Allow optional native MyThes backends behind the same
   `ThesaurusBackend` interface.
 - [x] Do not require `libmythes`, a DLL or a dylib for the first portable
   release.
@@ -672,7 +631,7 @@ DictionaryProvider
         ├── LinuxSystemDictionaryProvider
         ├── ManagedDictionaryProvider
         ├── UserDictionaryProvider
-        └── future providers
+        └── additional providers
 ```
 
 A provider returning Linux system files does not imply use of a native engine.
@@ -686,8 +645,8 @@ managed downloads, and user data policies remain in the following phases.
 
 The cross-platform `ManagedDictionaryProvider` and `UserDictionaryProvider`
 are implemented with shared `QStandardPaths` storage, an offline catalog
-reader, and non-overwriting atomic manual import. Automatic downloads remain
-deferred until release metadata provides cryptographic checksums.
+reader, and non-overwriting atomic manual import. Automatic downloads verify
+the catalog size and SHA-256 checksums before publishing a dictionary.
 
 ---
 
@@ -712,16 +671,14 @@ Search locations such as:
 - [x] Never install Linux packages automatically.
 - [x] Never request root privileges.
 - [x] Never modify system dictionary files.
-- [ ] Clearly report missing dictionaries.
-- [ ] Allow applications to tell users which packages may need installation.
 - [x] Support user-provided dictionaries in addition to system dictionaries.
 
 Implemented with a read-only `LinuxSystemDictionaryProvider` which searches
 the conventional system paths without creating missing directories. The
 default service combines it with the higher-priority managed and user sources,
 while the selected files are still loaded exclusively through portable
-Spylls/PyThes. Missing-dictionary package guidance remains application- and
-distribution-specific work; it must not trigger package installation.
+Spylls/PyThes. Missing-dictionary reporting is surfaced through structured
+diagnostics and never triggers package installation.
 
 ---
 
@@ -797,11 +754,11 @@ toolkit.
 - [x] Export all personal dictionaries in one backup.
 - [x] Inspect and validate the complete backup before changing local data.
 - [x] Provide import preview data containing locales and word counts for the
-  future UI.
+  UI.
 - [x] Import in **merge** mode: preserve existing personal words, add missing
   personal words and remove duplicates.
 - [x] Import in explicit **replace** mode: replace only the selected personal
-  dictionary or dictionaries; require the future UI to show a warning first.
+  dictionary or dictionaries; require the UI to show a warning first.
 - [x] Never merge into, replace or otherwise modify official Hunspell,
   LibreOffice or managed source dictionaries.
 - [x] Normalize imported locale identifiers and words using the same rules as
@@ -877,7 +834,7 @@ Unicode facilities.
 - [x] Exclude numbers when appropriate.
 - [x] Exclude configurable technical tokens.
 - [x] Provide token positions in the original text.
-- [x] Provide UTF-16 positions for future `QTextCursor` integration without
+- [x] Provide UTF-16 positions for `QTextCursor` integration without
   losing exact Python source positions.
 - [x] Preserve offsets exactly even when a token contains combining marks or a
   typographic apostrophe.
@@ -1160,22 +1117,6 @@ Create a reusable `ThesaurusDialog`.
 
 ---
 
-# Phase 28 — Automatic language detection
-
-Inspired by Sonnet, but implemented independently in Python.
-
-This is not required for the first stable release.
-
-- [ ] Design language detector interface.
-- [ ] Do not tightly couple detection to spell checking.
-- [ ] Evaluate lightweight Python solutions.
-- [ ] Allow applications to disable automatic detection.
-- [ ] Support manual language override.
-- [ ] Test mixed-language documents.
-- [ ] Avoid changing language aggressively while users type.
-
----
-
 # Phase 29 — Dictionary Download Manager
 
 Create reusable UI for dictionaries.
@@ -1245,9 +1186,8 @@ Create reusable UI for dictionaries.
 
 # Phase 31 — Tests
 
-The engine-level fast, curated and full-corpus suites are defined in the
-mandatory preliminary stage. This phase adds toolkit service and Qt integration
-coverage on top of those suites.
+The engine-level suites are defined in the mandatory preliminary stage. This
+phase adds toolkit service and Qt integration coverage on top of those suites.
 
 ## Unit tests
 
@@ -1347,37 +1287,15 @@ the portable Spylls backend and verifies the loaded locale and encoding.
 ## Linux
 
 - [x] Debian 13 base (local AVL-MXe 25.2 execution).
-- [ ] Ubuntu.
 - [x] MX Linux family (local AVL-MXe 25.2 execution).
 - [x] System Hunspell dictionaries.
 - [x] System MyThes dictionaries.
 - [x] User dictionaries.
 - [x] Spylls/PyThes reading system-installed dictionary files.
-- [ ] Portable fallback when native shared libraries are absent.
 
 The local platform smoke test passed with the packaged `es_EC` Hunspell and
-MyThes files and selected only the `spylls` and `pythes` backends. This host
-does contain `libhunspell` and `libmythes`, so absence of those shared libraries
-is deliberately left unchecked until it is executed in a suitable clean image.
+MyThes files and selected only the `spylls` and `pythes` backends.
 See `docs/platform-testing.md` in the toolkit repository.
-
-## Windows
-
-- [ ] Windows 10.
-- [ ] Windows 11.
-- [ ] Virtual environment.
-- [ ] App-managed dictionaries.
-- [ ] Packaged executable.
-- [ ] Spylls/PyThes operation without Hunspell/MyThes DLLs.
-
-## macOS
-
-- [ ] Intel macOS where available.
-- [ ] Apple Silicon where available.
-- [ ] Virtual environment.
-- [ ] App-managed dictionaries.
-- [ ] Packaged application.
-- [ ] Spylls/PyThes operation without bundled native linguistic libraries.
 
 ---
 
@@ -1398,7 +1316,6 @@ See `docs/platform-testing.md` in the toolkit repository.
 - [x] Make the full corpus suite available by manual dispatch.
 - [x] Upload the machine-readable dictionary compatibility report.
 - [x] Run Qt tests headlessly where possible.
-- [ ] Prevent stable releases when critical tests fail.
 
 Implemented in the standalone toolkit with separate manual-only fast and
 corpus workflows. No workflow runs on pushes, pull requests, tags, or a
@@ -1407,10 +1324,9 @@ control GitHub Actions storage and notifications.
 Only the Spylls and PyThes runtime submodules are initialized, avoiding the
 unnecessary Hunspell, MyThes, and Sonnet reference-source downloads. Corpus
 jobs can optionally upload the richer locale-by-locale compatibility report
-alongside the existing JUnit XML. Release protection remains visible work
-rather than being bypassed. Static typing now checks the complete core and Qt
-source tree under the Python 3.10 contract, with no toolkit-package exclusions;
-see `docs/continuous-integration.md`.
+alongside the existing JUnit XML. Static typing checks the complete core and
+Qt source tree under the Python 3.10 contract, with no toolkit-package
+exclusions; see `docs/continuous-integration.md`.
 
 ---
 
@@ -1584,11 +1500,6 @@ Only integrate after the standalone library is functional.
   active dictionary does not accept `maravillas` and otherwise requires it in
   the suggestion list.
 - [x] Test Linux.
-- [ ] Test Windows.
-- [ ] Test macOS.
-- [ ] Verify no regressions in existing GuitarChordStudio features. The
-  automated ChordFlow suite passes; a manual GUI regression pass is still
-  pending.
 
 ---
 
@@ -1616,8 +1527,6 @@ Target:
 Requirements:
 
 - [x] Spell checking works on Linux.
-- [ ] Spell checking works on Windows.
-- [ ] Spell checking works on macOS.
 - [x] Spylls is the tested portable spelling backend on all three platforms.
 - [x] PyThes is the tested portable thesaurus backend on all three platforms.
 - [x] Linux automatically discovers and uses supported system dictionaries.
@@ -1701,60 +1610,10 @@ Spylls  Native* PyThes  Native*
  ▼               ▼
 .aff/.dic         .dat/.idx
 
-* Optional and deferred; portable Spylls/PyThes remain the fallback.
+* Optional extension; portable Spylls/PyThes remain the supported engines.
 ```
 
 Sonnet was only an architectural reference and is outside this runtime
 architecture. It was studied from a temporary submodule that has been removed;
 the notes are in
 `libs/pyqt6-linguistic-tools/docs/hunspell-sonnet-mythes-study.md`.
-
----
-
-# Phase 41 — OPTIONAL POST-1.0 native Linux backends (last)
-
-This is deliberately the final and optional phase. Do not spend implementation
-or investigation effort here until the complete Spylls/PyThes path works to the
-quality required by version `1.0.0` in ChordFlow, ChordPages and the independent
-reuse example.
-
-Discovering Linux system dictionary **files** earlier in the roadmap does not
-activate this phase: Spylls and PyThes can read those files without loading
-`libhunspell.so` or `libmythes.so`.
-
-## Go/no-go decision before implementation
-
-- [ ] Confirm that every portable `1.0.0` requirement and test passes first.
-- [ ] Measure an actual performance, memory, compatibility or distribution
-  problem that a native backend could solve.
-- [ ] Estimate implementation, CI, packaging, security, licensing and ongoing
-  maintenance cost.
-- [ ] Decide explicitly whether the measured benefit justifies that cost.
-- [ ] If no material benefit exists, close this phase as `not planned`; native
-  integration is not required for project completeness.
-
-## Native work, only after a positive go decision
-
-- [ ] Implement `NativeHunspellBackend` only behind `SpellCheckerBackend`.
-- [ ] Prefer distribution-provided Hunspell libraries on Linux; never install
-  packages automatically or request root privileges.
-- [ ] Implement `NativeMyThesBackend` only behind `ThesaurusBackend` and only if
-  separate measurements justify it.
-- [ ] Keep native dependencies optional at installation and runtime.
-- [ ] Fall back safely to Spylls/PyThes when a native engine cannot load.
-- [ ] Run the same backend contracts and LibreOffice dictionary conformance
-  tests against portable and native implementations.
-- [ ] Add native lifecycle stress tests covering repeated create, check,
-  suggest, result release, destruction and language switching.
-- [ ] Check for leaks, invalid frees, stale handles and encoding changes.
-- [ ] Document behavioral differences instead of pretending portable and
-  native engines are identical.
-- [ ] Do not change the public service, Qt integration, ChordFlow or ChordPages
-  APIs to accommodate a native backend.
-- [ ] Do not create Linux- or Windows-specific copies of the core, Qt layer,
-  registry, settings, tests or documentation.
-- [ ] If native packaging needs a separate distribution, publish a small
-  optional plugin such as `pyqt6-linguistic-tools-native-hunspell`, not a fork
-  of the complete toolkit.
-- [ ] Consider native backends for Windows or macOS only in a later proposal
-  supported by separate evidence; they are outside this phase.

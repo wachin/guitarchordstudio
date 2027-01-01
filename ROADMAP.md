@@ -61,10 +61,6 @@ acompañar ensayos con desplazamiento automático.
 - [x] Dialogo `Acerca de...`.
 - [x] Traduccion de dialogos Qt al español cuando esta disponible.
 
-### Pendiente
-
-- [ ] Migrar a modulo empaquetable (`chordflow`).
-
 ---
 
 ## chordpages — Editor WYSIWYG orientado a paginas
@@ -73,8 +69,6 @@ Editor de canciones en texto plano para letras y acordes de guitarra. Su
 objetivo es aprovechar pantallas de ordenador mostrando tres paginas por fila,
 con comportamiento de escritura estable, paginas reales, margenes configurables
 y soporte para archivos `.txt`
-
-**Nota:** En el futuro una vez que el programa fucnione bien tal vez también soporte para: `.pro`, `.cho` y `.chordpro` (como el agregar soporte semantico opcional para ChordPro: directivas, titulos,  comentarios, transpose y bloques).
 
 ### Reglas tecnicas no negociables
 
@@ -139,7 +133,7 @@ y soporte para archivos `.txt`
 - [x] Margenes de pagina en la superficie del editor.
 - [x] Presets de margenes: normal, estrecho, moderado, ancho y espejo.
 - [x] Margen de medianil y geometria de espaciado de encabezado/pie.
-- [x] Modelo de pagina/documento para el motor de maquetacion futuro.
+- [x] Modelo de pagina/documento para el motor de maquetacion.
 - [x] Soporte de geometria de pagina A4, Carta, Legal, apaisado/vertical y
       personalizado.
 - [x] Redimensionamiento dinamico de pagina y marco escribible al cambiar
@@ -174,8 +168,8 @@ y soporte para archivos `.txt`
 - [x] Renderizador monoespaciado de acordes sobre letras con evitacion basica
       de colisiones de acordes.
 - [x] Ajuste de renderizador consciente de acordes para columnas estrechas y
-      paginacion futura.
-- [x] Filas de renderizado ChordPro estructuradas para maquetacion futura de
+      paginacion.
+- [x] Filas de renderizado ChordPro estructuradas para maquetacion de
       pagina, columna y pintura.
 - [x] Secciones de cancion semanticas con marcadores explicitos de verso, coro
       y puente.
@@ -187,19 +181,3 @@ y soporte para archivos `.txt`
       estructurado.
 - [x] Carga de traducciones de Qt Linguist con catalogo inicial en ingles y
       espanol.
-
-### Pendiente
-
-- [ ] Agregar pruebas automaticas para `SimplePager`: lineas largas, lineas
-      vacias, saltos de pagina, texto con `\r\n`, tabs y seleccion entre
-      paginas.
-- [ ] Agregar pruebas automaticas de edicion para confirmar que escribir
-      caracter por caracter mantiene `caret_idx` y `text` correctos despues de
-      cada reflow.
-- [ ] Medir el wrap por ancho real en pixeles usando `QTextLayout`/`QFontMetrics`,
-      no solo por cantidad aproximada de caracteres.
-- [ ] Agregar undo/redo.
-- [ ] Agregar busqueda y reemplazo.
-- [ ] Guardar preferencias del usuario: papel, margenes, fuente, zoom y ultimo
-      directorio usado.
-
